@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { colors } from "./theme.js";
 import { formatShort } from "./lib/format.js";
-import { toProjectionInputs } from "./lib/defaults.js";
+import { toProjectionInputs, toMarketInputs } from "./lib/defaults.js";
 import { projectRetirement } from "./lib/projection.js";
 import { runMonteCarlo } from "./lib/monteCarlo.js";
 import { runSensitivity } from "./lib/sensitivity.js";
@@ -40,11 +40,7 @@ export default function App() {
     setMcRunning(true);
     // Small delay so the "Running…" label shows before the work starts
     setTimeout(() => {
-      const market = {
-        badMarketChancePct: settings.badMarketChancePct,
-        badMarketSeverityPct: settings.badMarketSeverityPct,
-        returnVolatilityPct: settings.returnVolatilityPct,
-      };
+      const market = toMarketInputs(settings);
       setMcResult(runMonteCarlo(projectionInputs, market, settings.mcTrials));
       setMcRunning(false);
     }, 50);
@@ -149,6 +145,7 @@ export default function App() {
           <InputsTab
             settings={settings}
             update={update}
+            updateMany={updateMany}
             onResetDefaults={() => {
               resetToDefaults();
               setMcResult(null);

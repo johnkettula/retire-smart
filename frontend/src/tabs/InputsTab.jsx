@@ -3,6 +3,7 @@ import { Field, FieldRow } from "../components/Field.jsx";
 import { ChoiceButtons, SwitchRow } from "../components/Controls.jsx";
 import { Section } from "../components/Cards.jsx";
 import { Note } from "../components/Text.jsx";
+import { MIX_PRESETS, mixAssumptions, mixLabel } from "../lib/investmentMix.js";
 
 export const WITHDRAWAL_STRATEGIES = [
   {
@@ -51,9 +52,28 @@ function AccountSection({ title, color, settings, update, prefix }) {
 
 const subHeading = { fontSize: 11, color: colors.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 };
 
-export function InputsTab({ settings: s, update, onResetDefaults, onClearSaved }) {
+export function InputsTab({ settings: s, update, updateMany, onResetDefaults, onClearSaved }) {
   // Shortcut for a Field bound to one setting
   const bind = (key) => ({ value: s[key], onChange: (v) => update(key, v) });
+
+  // Picking a preset mix fills in growth and volatility
+  function pickWorkingMix(mix) {
+    if (mix === "custom") return update("workingMix", "custom");
+    const { growth, volatility } = mixAssumptions(mix);
+    updateMany({ workingMix: mix, investmentGrowth: growth, returnVolatilityPct: volatility });
+  }
+  function pickRetiredMix(mix) {
+    if (mix === "custom" || mix === "same") return update("retiredMix", mix);
+    const { growth, volatility } = mixAssumptions(mix);
+    updateMany({ retiredMix: mix, retiredGrowth: growth, retiredVolatilityPct: volatility });
+  }
+  // Typing your own growth or volatility turns the mix into "custom"
+  const bindCustom = (key, mixKey) => ({
+    value: s[key],
+    onChange: (v) => updateMany({ [key]: v, [mixKey]: "custom" }),
+  });
+
+  const presetOptions = MIX_PRESETS.map((p) => ({ value: p, label: mixLabel(p) }));
 
   return (
     <div>
@@ -83,10 +103,38 @@ export function InputsTab({ settings: s, update, onResetDefaults, onClearSaved }
       </Section>
 
       <Section title="Economic Assumptions" color={colors.warn}>
+        <Field label="Inflation Rate" {...bind("inflation")} min={0} max={20} step={0.1} suffix="%" />
+      </Section>
+
+      <Section title="Investment Mix (Stocks / Bonds)" color={colors.purple}>
+        <ChoiceButtons
+          label="While Working"
+          value={s.workingMix}
+          onChange={pickWorkingMix}
+          options={[...presetOptions, { value: "custom", label: "Custom" }]}
+        />
         <FieldRow>
-          <Field label="Inflation Rate" {...bind("inflation")} min={0} max={20} step={0.1} suffix="%" />
-          <Field label="Investment Growth" {...bind("investmentGrowth")} min={0} max={30} step={0.1} suffix="%" />
+          <Field label="Investment Growth" {...bindCustom("investmentGrowth", "workingMix")} min={0} max={30} step={0.1} suffix="%" />
+          <Field label="Volatility" {...bindCustom("returnVolatilityPct", "workingMix")} min={0} max={40} step={0.1} suffix="%" />
         </FieldRow>
+
+        <ChoiceButtons
+          label="In Retirement"
+          value={s.retiredMix}
+          onChange={pickRetiredMix}
+          options={[{ value: "same", label: "Same" }, ...presetOptions, { value: "custom", label: "Custom" }]}
+        />
+        {s.retiredMix !== "same" && (
+          <FieldRow>
+            <Field label="Retirement Growth" {...bindCustom("retiredGrowth", "retiredMix")} min={0} max={30} step={0.1} suffix="%" />
+            <Field label="Retirement Volatility" {...bindCustom("retiredVolatilityPct", "retiredMix")} min={0} max={40} step={0.1} suffix="%" />
+          </FieldRow>
+        )}
+        <Note>
+          Growth is the yearly return you'd expect to compound at; volatility is how much a typical year swings around it.
+          Presets assume stocks grow about 10%/yr (±18%) and bonds about 5%/yr (±7%), based on long-run history. Many people
+          shift toward bonds in retirement to soften big drops while they're withdrawing.
+        </Note>
       </Section>
 
       <AccountSection title="401(k)" color={accountColors.k401} settings={s} update={update} prefix="k401" />
@@ -226,16 +274,15 @@ export function InputsTab({ settings: s, update, onResetDefaults, onClearSaved }
         <Note style={{ marginBottom: 10 }}>
           These settings drive the Monte Carlo simulation tab — they don't affect the deterministic Results and Chart tabs.
         </Note>
-        <Field label="Annual Return Volatility" {...bind("returnVolatilityPct")} min={0} max={40} step={1} suffix="%" />
         <FieldRow>
           <Field label="Extra Downturn Chance" {...bind("badMarketChancePct")} min={0} max={100} step={1} suffix="%" />
           <Field label="Extra Downturn Size" {...bind("badMarketSeverityPct")} min={0} max={80} step={1} suffix="%" />
         </FieldRow>
         <Note>
-          Each simulated year’s return is drawn at random from a bell curve centered on your {s.investmentGrowth}% investment
-          growth, with a standard deviation of {s.returnVolatilityPct}%. About 2 in 3 years land within ±{s.returnVolatilityPct}{" "}
-          points of average, and about 1 in 6 years falls more than {s.returnVolatilityPct} points below it. (Historically, the
-          S&P 500 and international stocks swing roughly ±16–20% a year.)
+          Each simulated year’s return is drawn at random from a bell curve using the growth and volatility from your
+          investment mix ({s.returnVolatilityPct}% volatility means about 2 in 3 years land within ±{s.returnVolatilityPct}{" "}
+          points of average). The average is set slightly above your growth rate so that a typical trial still compounds at
+          your growth rate, since ups and downs pull compounding below the average year.
           {s.badMarketChancePct > 0 &&
             ` On top of that, each year has a ${s.badMarketChancePct}% chance of an extra ${s.badMarketSeverityPct}-point downturn. The bell curve already includes crash years, so this extra setting makes results more pessimistic than history.`}
         </Note>

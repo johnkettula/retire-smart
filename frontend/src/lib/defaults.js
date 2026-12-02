@@ -14,7 +14,16 @@ export const DEFAULT_SETTINGS = {
 
   // Economy
   inflation: 3,
-  investmentGrowth: 10,
+
+  // Investment mix: % in stocks (100, 80, 60, 40, 20) or "custom".
+  // Picking a mix fills in growth and volatility; typing your own makes it "custom".
+  workingMix: 80,
+  investmentGrowth: 9,
+  returnVolatilityPct: 14.6,
+  // In retirement: "same" as working, a preset, or "custom"
+  retiredMix: 60,
+  retiredGrowth: 8,
+  retiredVolatilityPct: 11.4,
 
   // Accounts (balance today + monthly contribution)
   k401_balance: 50000,
@@ -50,13 +59,38 @@ export const DEFAULT_SETTINGS = {
   // Monte Carlo
   badMarketChancePct: 0,
   badMarketSeverityPct: 30,
-  returnVolatilityPct: 16,
   mcTrials: 1000,
 };
 
 /** Turns the saved settings into the inputs the projection needs. */
 export function toProjectionInputs(settings) {
-  const { taxMode, flatTaxRatePct, badMarketChancePct, badMarketSeverityPct, returnVolatilityPct, mcTrials, ...rest } =
-    settings;
-  return { ...rest, flatTaxRate: taxMode === "flat" ? flatTaxRatePct : null };
+  const {
+    taxMode,
+    flatTaxRatePct,
+    badMarketChancePct,
+    badMarketSeverityPct,
+    returnVolatilityPct,
+    mcTrials,
+    workingMix,
+    retiredMix,
+    retiredGrowth,
+    retiredVolatilityPct,
+    ...rest
+  } = settings;
+  return {
+    ...rest,
+    flatTaxRate: taxMode === "flat" ? flatTaxRatePct : null,
+    // null = same growth as while working
+    retiredGrowth: retiredMix === "same" ? null : retiredGrowth,
+  };
+}
+
+/** Volatility before and after retirement, for the Monte Carlo simulation. */
+export function toMarketInputs(settings) {
+  return {
+    badMarketChancePct: settings.badMarketChancePct,
+    badMarketSeverityPct: settings.badMarketSeverityPct,
+    returnVolatilityPct: settings.returnVolatilityPct,
+    retiredVolatilityPct: settings.retiredMix === "same" ? null : settings.retiredVolatilityPct,
+  };
 }

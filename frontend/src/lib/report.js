@@ -94,7 +94,12 @@ ${hsaSection}
     row("Current Salary", plain(s.currentSalary)) +
     row("Retirement Income", incomeGoal) +
     row("Inflation Rate", `${s.inflation}%`) +
-    row("Investment Growth", `${s.investmentGrowth}%`) +
+    row("Mix While Working", s.workingMix === "custom" ? "Custom" : `${s.workingMix}/${100 - s.workingMix} stocks/bonds`) +
+    row("Investment Growth", `${s.investmentGrowth}% (volatility ${s.returnVolatilityPct}%)`) +
+    (s.retiredMix === "same"
+      ? row("Mix in Retirement", "Same as working")
+      : row("Mix in Retirement", s.retiredMix === "custom" ? "Custom" : `${s.retiredMix}/${100 - s.retiredMix} stocks/bonds`) +
+        row("Retirement Growth", `${s.retiredGrowth}% (volatility ${s.retiredVolatilityPct}%)`)) +
     row("Withdrawal Order", s.withdrawalOrder) +
     row("Apply Taxes", taxSetting) +
     row("Apply RMDs", s.applyRMD ? "Yes (from age 73)" : "No")

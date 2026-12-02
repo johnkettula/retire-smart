@@ -42,8 +42,8 @@ describe("projection", () => {
   it("HSA grows once per year before retirement", () => {
     const inputs = { ...base, hsa_enabled: true, hsa_balance: 10000, hsa_monthly: 0, currentAge: 35, retirementAge: 65 };
     const r = projectRetirement(inputs);
-    // after 10 working years (ages 35-44) at 10%: 10,000 x 1.1^10
-    expect(ageRow(r, 44).hsa).toBe(Math.round(10000 * Math.pow(1.1, 10)));
+    // after 10 working years (ages 35-44): 10,000 x (1 + growth)^10
+    expect(ageRow(r, 44).hsa).toBe(Math.round(10000 * Math.pow(1 + inputs.investmentGrowth / 100, 10)));
     expect(Math.round(r.hsa_at_retire)).toBe(ageRow(r, 64).hsa);
   });
 

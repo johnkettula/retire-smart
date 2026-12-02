@@ -31,6 +31,20 @@ function upgradeOldMonteCarlo(saved) {
   return upgraded;
 }
 
+/**
+ * Settings saved before investment mixes existed keep their own growth and
+ * volatility as a "custom" mix, used for retirement too.
+ */
+export function upgradeToMixes(saved) {
+  if (!saved || "workingMix" in saved) return saved;
+  return {
+    ...saved,
+    workingMix: "custom",
+    returnVolatilityPct: saved.returnVolatilityPct ?? 16,
+    retiredMix: "same",
+  };
+}
+
 /** Saved settings merged over the defaults (or just the defaults). */
 export function loadSettings() {
   try {
@@ -42,7 +56,7 @@ export function loadSettings() {
     } catch {
       // storage blocked: skip the upgrade
     }
-    return { ...DEFAULT_SETTINGS, ...pickKnownSettings(saved) };
+    return { ...DEFAULT_SETTINGS, ...pickKnownSettings(upgradeToMixes(saved)) };
   } catch (error) {
     console.log("No saved RetireSmart settings found, using defaults:", error?.message || error);
     return { ...DEFAULT_SETTINGS };
