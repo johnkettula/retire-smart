@@ -47,3 +47,13 @@ export default function App() {
 ## Disclaimer
 This tool provides simplified, illustrative projections only. Tax calculations use approximate 2026 single-filer brackets with no state tax, itemized deductions, or filing-status nuance. It is not financial, tax, or legal advice — consult a qualified professional for your actual retirement planning.
 
+
+## Running it on the home network (Spring Boot)
+This folder is also a small Spring Boot project that serves the app to phones on the same Wi-Fi.
+
+1. Unzip the RetireSmart app files (`index.html`, `app.js`, ...) into the `site` folder.
+2. Double-click `run-server.cmd` (needs Java 17+ and Maven). The first run downloads Spring Boot, so it takes a minute.
+3. If Windows Firewall asks, allow Java on **Private networks**.
+4. On your phone, open the `http://192.168.x.x:8095` address the script prints, then use **Add to Home Screen**.
+
+Settings live in `src/main/resources/application.properties` (port, folder, caching). Edits to files in `site` show up on refresh, with no rebuild.

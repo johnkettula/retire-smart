@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RetireSmart" />
+  <meta name="theme-color" content="#0A0F1E" />
+  <link rel="preload" href="/app.js" as="script" />
+  <title>RetireSmart</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html,body{background:#0A0F1E;min-height:100dvh;overflow:hidden;-webkit-overflow-scrolling:touch}
+    #root{min-height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);overflow-y:auto;-webkit-overflow-scrolling:touch}
+    #ld{position:fixed;inset:0;background:#0A0F1E;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#00D4AA;font-family:system-ui,sans-serif;z-index:999}
+    .sp{width:40px;height:40px;border:3px solid #1A2235;border-top-color:#00D4AA;border-radius:50%;animation:spin .8s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    #err{display:none;position:fixed;inset:0;background:#0A0F1E;color:#EF4444;font-family:system-ui,sans-serif;padding:32px;overflow:auto}
+    #err h2{color:#EF4444;margin-bottom:12px}
+    #err pre{background:#1A2235;padding:12px;border-radius:8px;font-size:11px;overflow:auto;color:#F0F4FF;white-space:pre-wrap;word-break:break-all}
+  </style>
+</head>
+<body>
+  <div id="ld">
+    <div class="sp"></div>
+    <div style="font-size:15px;font-weight:700;letter-spacing:-.02em">RetireSmart</div>
+    <div style="font-size:12px;color:#6B7FA3">Loading…</div>
+  </div>
+  <div id="err">
+    <h2>⚠ RetireSmart failed to load</h2>
+    <p style="margin-bottom:12px;color:#F0F4FF;font-size:13px">An error occurred during startup. Try refreshing the page. If charts are missing, the chart library may not have loaded yet — wait a moment and refresh.</p>
+    <pre id="err-msg"></pre>
+  </div>
+  <div id="root"></div>
+
+  <script>
+  // ── Global error handler — catches crashes before loading screen is hidden ──
+  window.addEventListener('error', function(e) {
+    document.getElementById('ld').style.display = 'none';
+    document.getElementById('err').style.display = 'block';
+    document.getElementById('err-msg').textContent =
+      (e.error ? e.error.stack || e.error.message : e.message) || 'Unknown error';
+  });
+  window.addEventListener('unhandledrejection', function(e) {
+    document.getElementById('ld').style.display = 'none';
+    document.getElementById('err').style.display = 'block';
+    document.getElementById('err-msg').textContent =
+      (e.reason ? e.reason.stack || e.reason.message || String(e.reason) : 'Promise rejected');
+  });
+
+  // ── Node-style process.env shim: bundled libraries (react-is, Recharts)
+  //    read process.env.NODE_ENV, which doesn't exist in browsers. ──────
+  window.process = window.process || { env: { NODE_ENV: 'production' } };
+
+  // ── localStorage-backed storage shim ───────────────────────────────────────
+  window.storage = {
+    get: async function(k) {
+      var v = localStorage.getItem(k);
+      if (v === null) throw new Error('Key not found: ' + k);
+      return {key:k, value:v, shared:false};
+    },
+    set: async function(k, v) {
+      try { localStorage.setItem(k, v); return {key:k, value:v, shared:false}; }
+      catch(e) { return null; }
+    },
+    delete: async function(k) {
+      var e = localStorage.getItem(k) !== null;
+      localStorage.removeItem(k);
+      return {key:k, deleted:e, shared:false};
+    },
+    list: async function(p) {
+      p = p || '';
+      return {keys: Object.keys(localStorage).filter(function(k){ return k.startsWith(p); }), shared:false};
+    }
+  };
+
+  // ── Service worker ──────────────────────────────────────────────────────────
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+      navigator.serviceWorker.register('/sw.js').catch(function(){});
+    });
+  }
+
+  // ── Load app.js — Recharts (and its dependencies: prop-types, react-is)
+  //    are bundled directly into app.js at build time, using the app's own
+  //    React instance. No CDN dependency, no load-order race. ──────────────
+  var appScript = document.createElement('script');
+  appScript.src = '/app.js';
+  document.head.appendChild(appScript);
+  </script>
+</body>
+</html>
