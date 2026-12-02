@@ -157,6 +157,7 @@ export function ChartTab({ settings: s, result: r, charts, view, setView }) {
         <div>
           <Caption>
             Individual account balances year by year
+            {r.brokerage_startedAt && ` — Brokerage holds RMD money you didn't need to spend (from age ${r.brokerage_startedAt})`}
             {s.hsa_enabled &&
               " — Total reflects 401(k)/IRA/Roth only; HSA is shown separately since it funds healthcare, not general income"}
           </Caption>
@@ -171,6 +172,7 @@ export function ChartTab({ settings: s, result: r, charts, view, setView }) {
               <Line type="monotone" dataKey="401(k)" stroke={accountColors.k401} strokeWidth={2} dot={false} />
               <Line type="monotone" dataKey="IRA" stroke={accountColors.ira} strokeWidth={2} dot={false} />
               <Line type="monotone" dataKey="Roth IRA" stroke={accountColors.roth} strokeWidth={2} dot={false} />
+              {r.brokerage_startedAt && <Line type="monotone" dataKey="Brokerage" stroke={accountColors.brokerage} strokeWidth={2} dot={false} />}
               {s.hsa_enabled && <Line type="monotone" dataKey="HSA" stroke={accountColors.hsa} strokeWidth={2} dot={false} strokeDasharray="3 2" />}
               <Line type="monotone" dataKey="Total" stroke={colors.accent} strokeWidth={2.5} dot={false} strokeDasharray="6 2" />
             </LineChart>
@@ -178,7 +180,7 @@ export function ChartTab({ settings: s, result: r, charts, view, setView }) {
         </div>
       )}
 
-      {view === "income" && <IncomeChart s={s} data={charts.income} />}
+      {view === "income" && <IncomeChart s={s} data={charts.income} showBrokerage={Boolean(r.brokerage_startedAt)} />}
 
       {view === "hsa" && s.hsa_enabled && (
         <div>
@@ -233,11 +235,14 @@ const INCOME_SERIES = [
   { key: "401(k) Draw", grad: "k401Grad", color: accountColors.k401 },
   { key: "IRA Draw", grad: "iraGrad", color: accountColors.ira },
   { key: "Roth Draw", grad: "rothGrad", color: accountColors.roth },
+  { key: "Brokerage Draw", grad: "brokGrad", color: accountColors.brokerage },
 ];
 
-function IncomeChart({ s, data }) {
+function IncomeChart({ s, data, showBrokerage }) {
+  // Only show the brokerage band if RMD money was ever reinvested
+  const series = INCOME_SERIES.filter((x) => showBrokerage || x.key !== "Brokerage Draw");
   const legendItems = [
-    ...INCOME_SERIES.map((x) => ({ label: x.key, color: x.color })),
+    ...series.map((x) => ({ label: x.key, color: x.color })),
     ...(s.hsa_enabled ? [{ label: "HSA (Medical)", color: accountColors.hsa }] : []),
     { label: "Tax Paid", color: accountColors.tax },
     { label: "Need (inflation)", color: colors.danger },
@@ -253,7 +258,7 @@ function IncomeChart({ s, data }) {
         <ResponsiveContainer width="100%" height={280}>
           <AreaChart data={data} margin={margin}>
             <defs>
-              {[...INCOME_SERIES, { grad: "hsaIncGrad", color: accountColors.hsa }].map((x) => (
+              {[...series, { grad: "hsaIncGrad", color: accountColors.hsa }].map((x) => (
                 <Fade key={x.grad} id={x.grad} color={x.color} from={0.4} />
               ))}
             </defs>
@@ -262,7 +267,7 @@ function IncomeChart({ s, data }) {
             {moneyAxis()}
             {tooltip}
             {legend}
-            {INCOME_SERIES.map((x) => (
+            {series.map((x) => (
               <Area key={x.key} type="monotone" dataKey={x.key} stroke={x.color} fill={`url(#${x.grad})`} strokeWidth={2} dot={false} stackId="income" />
             ))}
             {s.hsa_enabled && (

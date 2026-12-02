@@ -53,7 +53,7 @@ export function buildReportHtml(settings, result) {
       (y) =>
         `<tr><td>${y.age}</td><td>${money(y.totalPortfolio)}</td><td>${money(y.incomeNeed)}</td><td>${money(
           y.guaranteedIncome
-        )}</td><td>${money(y.drawK401 + y.drawIra + y.drawRoth)}</td><td>${money(y.taxPaid)}</td><td>${
+        )}</td><td>${money(y.drawK401 + y.drawIra + y.drawRoth + (y.drawBrokerage || 0))}</td><td>${money(y.taxPaid)}</td><td>${
           y.rmdAmount > 0 ? money(y.rmdAmount) : "—"
         }</td>${hsa ? `<td>${money(y.hsa)}</td><td>${money(y.hsaDraw)}</td>` : ""}</tr>`
     )

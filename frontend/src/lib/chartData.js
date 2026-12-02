@@ -4,7 +4,7 @@ export function buildChartData(result, hsaEnabled, currentAge) {
   const years = result.data;
 
   const accounts = years.map((y) => {
-    const row = { age: y.age, "401(k)": y.k401, IRA: y.ira, "Roth IRA": y.roth, Total: y.totalPortfolio };
+    const row = { age: y.age, "401(k)": y.k401, IRA: y.ira, "Roth IRA": y.roth, Brokerage: y.brokerage, Total: y.totalPortfolio };
     if (hsaEnabled) row.HSA = y.hsa;
     return row;
   });
@@ -19,6 +19,7 @@ export function buildChartData(result, hsaEnabled, currentAge) {
       "401(k) Draw": y.drawK401,
       "IRA Draw": y.drawIra,
       "Roth Draw": y.drawRoth,
+      "Brokerage Draw": y.drawBrokerage,
       "Tax Paid": y.taxPaid,
       "HSA (Medical)": y.hsaDraw,
     }));

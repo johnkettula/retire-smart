@@ -1,9 +1,11 @@
 // Compares the calculation engine with the old app (copied into legacy-engine.js).
 //
-// Two fixes changed the working-year math on purpose (monthly contributions, and the
-// HSA no longer growing twice a year), so exact parity is only expected where there are
-// no working years, i.e. someone already retired. Everything after retirement
-// (withdrawals, taxes, RMDs, HSA spending, Monte Carlo) must still match exactly.
+// Some fixes changed the math on purpose:
+//  - working years: monthly contributions, and the HSA no longer grows twice a year
+//  - RMD years: the RMD's tax is now covered, and RMD money beyond the need goes
+//    into a taxable brokerage account instead of disappearing
+// So exact parity is expected for someone already retired with RMDs turned off.
+// That still checks every withdrawal order, taxes, HSA spending and Monte Carlo.
 
 import { describe, it, expect } from "vitest";
 import { legacyProject, legacyMonteCarlo } from "./legacy-engine.js";
@@ -13,6 +15,7 @@ import { DEFAULT_SETTINGS, toProjectionInputs } from "../src/lib/defaults.js";
 
 const retired = {
   ...toProjectionInputs(DEFAULT_SETTINGS),
+  applyRMD: false,
   currentAge: 66,
   retirementAge: 65,
   k401_balance: 900000,
@@ -27,7 +30,6 @@ const scenarios = {
   preMedicare: { ...retired, currentAge: 62, retirementAge: 60, hsa_enabled: true },
   flatTax: { ...retired, flatTaxRate: 22 },
   noTaxes: { ...retired, applyTaxes: false },
-  noRmd: { ...retired, applyRMD: false },
   rothFirst: { ...retired, withdrawalOrder: "roth-first" },
   proportional: { ...retired, withdrawalOrder: "proportional" },
   proportionalFlatHsa: { ...retired, withdrawalOrder: "proportional", flatTaxRate: 15, hsa_enabled: true },
@@ -37,10 +39,22 @@ const scenarios = {
   zeroGrowth: { ...retired, investmentGrowth: 0 },
 };
 
-describe("retirement years match the old app exactly", () => {
+// The new engine reports extra brokerage fields the old one didn't have
+// (all zero / null with RMDs off); drop them before comparing.
+function withoutBrokerage(result) {
+  const { brokerage_startedAt, brokerage_depletedAt, totalRmdReinvested, ...rest } = result;
+  const strip = ({ brokerage, drawBrokerage, rmdReinvested, ...year }) => year;
+  return {
+    ...rest,
+    data: result.data.map(strip),
+    exhaustionYear: result.exhaustionYear && strip(result.exhaustionYear),
+  };
+}
+
+describe("retirement years match the old app exactly (RMDs off)", () => {
   for (const [name, inputs] of Object.entries(scenarios)) {
     it(name, () => {
-      expect(projectRetirement(inputs)).toEqual(legacyProject(inputs));
+      expect(withoutBrokerage(projectRetirement(inputs))).toEqual(legacyProject(inputs));
     });
   }
 
