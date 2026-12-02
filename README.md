@@ -10,7 +10,8 @@ A mobile-first retirement planning calculator (React + Vite), served on the home
 - Simplified 2026 ordinary-income tax brackets (or a flat rate) applied to taxable withdrawals
 - Required Minimum Distributions (RMDs) from age 73, using the IRS Uniform Lifetime Table
 - HSA-funded healthcare costs in retirement, with pre-Medicare and Medicare-era premiums and medical inflation
-- Monte Carlo simulation: yearly returns drawn from a bell curve (configurable volatility), optional extra downturns
+- Investment mix presets (100/0 … 20/80 stocks/bonds) that set growth and volatility, with a separate mix for retirement
+- Monte Carlo simulation: yearly returns drawn from a bell curve that compounds at your growth rate, optional extra downturns
 - "What Matters Most": which assumptions move your ending balance the most
 - Charts: portfolio growth, depletion, per-account balances, income sources, HSA vs. healthcare costs
 - PDF report, settings export/import (JSON), and automatic saving in the browser
@@ -24,6 +25,7 @@ frontend/                 React source (edit this)
       monteCarlo.js       random returns + percentile bands
       taxes.js, rmd.js    tax brackets and RMD table
       defaults.js         every setting and its starting value
+      investmentMix.js    stock/bond mix -> growth and volatility
       settingsStorage.js  saving/loading in the browser
       report.js           printable PDF report
       chartData.js        reshapes results for the charts

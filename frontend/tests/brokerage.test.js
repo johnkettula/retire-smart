@@ -18,6 +18,8 @@ const bigRmd = {
   retirementIncomeAmt: 40000,
   ss_monthly: 2000,
   ss_startAge: 67,
+  investmentGrowth: 10,
+  retiredGrowth: null,
 };
 const year = (r, age) => r.data.find((y) => y.age === age);
 

@@ -1,6 +1,6 @@
 // Export settings to a JSON file, and read them back in.
 
-import { pickKnownSettings } from "./settingsStorage.js";
+import { pickKnownSettings, upgradeToMixes } from "./settingsStorage.js";
 
 export function exportSettingsFile(settings) {
   const payload = {
@@ -28,7 +28,7 @@ export function readSettingsFile(file) {
       try {
         const parsed = JSON.parse(event.target.result);
         // Accept both { settings: {...} } exports and a bare settings object
-        resolve(pickKnownSettings(parsed.settings || parsed));
+        resolve(pickKnownSettings(upgradeToMixes(parsed.settings || parsed)));
       } catch (error) {
         reject(error);
       }
