@@ -5,11 +5,12 @@ import { Banner, CardRow, StatCard } from "../components/Cards.jsx";
 import { BigButton } from "../components/Controls.jsx";
 import { GroupHeading, Note } from "../components/Text.jsx";
 import { WITHDRAWAL_STRATEGIES } from "./InputsTab.jsx";
+import { SensitivitySection } from "../components/Sensitivity.jsx";
 
 const block = { marginBottom: 20 };
 const smallNote = { fontSize: 11, color: colors.muted, lineHeight: 1.5, paddingLeft: 4 };
 
-export function ResultsTab({ settings: s, result: r, onPrintReport, onExport, onImportFile }) {
+export function ResultsTab({ settings: s, result: r, sensitivity, onPrintReport, onExport, onImportFile }) {
   const fileInput = useRef(null);
   const strategy = WITHDRAWAL_STRATEGIES.find((w) => w.value === s.withdrawalOrder);
 
@@ -56,6 +57,9 @@ export function ResultsTab({ settings: s, result: r, onPrintReport, onExport, on
           <StatCard label="Roth IRA" value={formatShort(r.roth_at_retire)} color={accountColors.roth} small />
         </CardRow>
       </div>
+
+      {/* Which inputs move the result most */}
+      <SensitivitySection sensitivity={sensitivity} lifeExpectancy={s.lifeExpectancy} />
 
       {/* Taxes & RMDs */}
       <div style={block}>

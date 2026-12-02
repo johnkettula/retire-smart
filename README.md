@@ -11,6 +11,7 @@ A mobile-first retirement planning calculator (React + Vite), served on the home
 - Required Minimum Distributions (RMDs) from age 73, using the IRS Uniform Lifetime Table
 - HSA-funded healthcare costs in retirement, with pre-Medicare and Medicare-era premiums and medical inflation
 - Monte Carlo simulation: yearly returns drawn from a bell curve (configurable volatility), optional extra downturns
+- "What Matters Most": which assumptions move your ending balance the most
 - Charts: portfolio growth, depletion, per-account balances, income sources, HSA vs. healthcare costs
 - PDF report, settings export/import (JSON), and automatic saving in the browser
 
@@ -26,7 +27,7 @@ frontend/                 React source (edit this)
       settingsStorage.js  saving/loading in the browser
       report.js           printable PDF report
       chartData.js        reshapes results for the charts
-      sensitivity.js      which inputs move the result most (not shown in the UI yet)
+      sensitivity.js      which inputs move the result most ("What Matters Most" on Results)
     components/           small reusable UI pieces (Field, StatCard, Section, ...)
     tabs/                 one file per tab: Inputs, Results, Chart, Monte Carlo
     hooks/                useSettings (state + auto-save), useDebouncedValue

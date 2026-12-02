@@ -20,7 +20,7 @@ import { ChoiceButtons } from "../components/Controls.jsx";
 import { InfoBox } from "../components/Text.jsx";
 
 // Settings shared by every chart
-const margin = { top: 5, right: 5, bottom: 0, left: 0 };
+const margin = { top: 18, right: 5, bottom: 0, left: 0 };
 const grid = <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" />;
 const xAxis = <XAxis dataKey="age" tick={{ fill: colors.muted, fontSize: 11 }} tickLine={false} />;
 const moneyAxis = (props = {}) => (
