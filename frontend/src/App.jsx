@@ -4,6 +4,7 @@ import { formatShort } from "./lib/format.js";
 import { toProjectionInputs } from "./lib/defaults.js";
 import { projectRetirement } from "./lib/projection.js";
 import { runMonteCarlo } from "./lib/monteCarlo.js";
+import { runSensitivity } from "./lib/sensitivity.js";
 import { buildChartData, buildMonteCarloChartData } from "./lib/chartData.js";
 import { printReport } from "./lib/report.js";
 import { exportSettingsFile, readSettingsFile } from "./lib/settingsFile.js";
@@ -33,6 +34,7 @@ export default function App() {
     [result, settings.hsa_enabled, settings.currentAge]
   );
   const mcChart = useMemo(() => buildMonteCarloChartData(mcResult), [mcResult]);
+  const sensitivity = useMemo(() => runSensitivity(settledInputs), [settledInputs]);
 
   function runSimulation() {
     setMcRunning(true);
@@ -161,6 +163,7 @@ export default function App() {
           <ResultsTab
             settings={settings}
             result={result}
+            sensitivity={sensitivity}
             onPrintReport={() => printReport(settings, result)}
             onExport={() => exportSettingsFile(settings)}
             onImportFile={importFile}
