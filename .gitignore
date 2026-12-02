@@ -1,0 +1,4 @@
+target/
+server.log
+server-check.log
+*.zip
