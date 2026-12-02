@@ -40,19 +40,29 @@ export function taxOnWithdrawal(otherIncome, withdrawal, flatRatePct) {
   return taxOnTaxableIncome(after) - taxOnTaxableIncome(before);
 }
 
-/** Tax rate on the next dollar earned, given the income already counted. */
-export function marginalRate(income, flatRatePct) {
-  if (flatRatePct != null) return flatRatePct / 100;
-  const taxable = Math.max(0, income - STANDARD_DEDUCTION);
-  for (const bracket of TAX_BRACKETS) {
-    if (taxable <= bracket.upTo) return bracket.rate;
-  }
-  return TAX_BRACKETS[TAX_BRACKETS.length - 1].rate;
-}
+/**
+ * How much to withdraw so that, after its tax, you're left with `netNeeded`.
+ *
+ * `pretaxShare` is the part of the withdrawal that's taxable (1 for a 401(k)/IRA
+ * draw; less than 1 when drawing proportionally from pre-tax and Roth accounts).
+ * `otherIncome` is the taxable income already counted this year.
+ *
+ * With a flat rate the answer is exact algebra. With brackets the tax jumps at
+ * each bracket edge, so we search for the amount (bisection): the after-tax
+ * amount always rises as the withdrawal rises, so the search always converges.
+ */
+export function grossUpForTax(otherIncome, netNeeded, flatRatePct, pretaxShare = 1) {
+  if (netNeeded <= 0) return 0;
+  if (flatRatePct != null) return netNeeded / (1 - (flatRatePct / 100) * pretaxShare);
 
-/** Average tax rate on a withdrawal (capped at 45%). */
-export function averageRateOnWithdrawal(otherIncome, withdrawal, flatRatePct) {
-  if (flatRatePct != null) return flatRatePct / 100;
-  if (withdrawal <= 0) return 0;
-  return Math.min(0.45, taxOnWithdrawal(otherIncome, withdrawal, null) / withdrawal);
+  const afterTax = (gross) => gross - taxOnWithdrawal(otherIncome, gross * pretaxShare, null);
+  const topRate = TAX_BRACKETS[TAX_BRACKETS.length - 1].rate;
+  let low = netNeeded; // no tax at all
+  let high = netNeeded / (1 - topRate * pretaxShare) + 1; // everything at the top rate
+  for (let i = 0; i < 60; i++) {
+    const mid = (low + high) / 2;
+    if (afterTax(mid) < netNeeded) low = mid;
+    else high = mid;
+  }
+  return high;
 }

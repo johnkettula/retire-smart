@@ -8,7 +8,7 @@
 
 import { DEFAULT_SETTINGS } from "./defaults.js";
 import { rmdDivisor } from "./rmd.js";
-import { taxOnWithdrawal, marginalRate, averageRateOnWithdrawal } from "./taxes.js";
+import { taxOnWithdrawal, grossUpForTax } from "./taxes.js";
 
 /** Account draw order for each withdrawal strategy ("proportional" draws from all at once). */
 export const WITHDRAWAL_ORDERS = {
@@ -220,8 +220,10 @@ export function projectRetirement(inputs, options = {}) {
           const total = k401 + ira + roth;
           if (total > 0) {
             const pretaxShare = (k401 + ira) / total;
-            const taxRate = applyTaxes ? averageRateOnWithdrawal(otherTaxableIncome, stillNeeded * pretaxShare, flatTaxRate) : 0;
-            const grossNeeded = applyTaxes ? stillNeeded / (1 - taxRate * pretaxShare) : stillNeeded;
+            // Withdraw enough that, after tax on the pre-tax part, the need is covered
+            const grossNeeded = applyTaxes
+              ? grossUpForTax(otherTaxableIncome + drawK401 + drawIra, stillNeeded, flatTaxRate, pretaxShare)
+              : stillNeeded;
             const fraction = Math.min(grossNeeded, total) / total;
             const fromK401 = k401 * fraction;
             const fromIra = ira * fraction;
@@ -239,7 +241,7 @@ export function projectRetirement(inputs, options = {}) {
           let remaining = stillNeeded;
           const used = [];
           for (const account of order) {
-            if (remaining <= 0) break;
+            if (remaining < 0.01) break; // less than a cent left: covered (avoids rounding crumbs)
             const balance = { k401, ira, roth }[account];
             if (balance <= 0) continue;
             if (account === "roth") {
@@ -251,10 +253,10 @@ export function projectRetirement(inputs, options = {}) {
               if (take > 0) used.push("roth");
             } else {
               // Pre-tax: withdraw extra so the after-tax amount covers the need
-              const rate = applyTaxes ? marginalRate(otherTaxableIncome + drawK401 + drawIra, flatTaxRate) : 0;
-              const grossNeeded = applyTaxes ? remaining / (1 - rate) : remaining;
+              const incomeSoFar = otherTaxableIncome + drawK401 + drawIra;
+              const grossNeeded = applyTaxes ? grossUpForTax(incomeSoFar, remaining, flatTaxRate) : remaining;
               const take = Math.min(balance, grossNeeded);
-              const afterTax = applyTaxes ? take * (1 - rate) : take;
+              const afterTax = applyTaxes ? take - taxOnWithdrawal(incomeSoFar, take, flatTaxRate) : take;
               if (account === "k401") {
                 drawK401 += take;
                 k401 -= take;

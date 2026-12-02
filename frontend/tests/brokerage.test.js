@@ -65,11 +65,8 @@ describe("extra RMD money", () => {
     const r = projectRetirement({ ...bigRmd, retirementIncomeAmt: 200000 });
     const y80 = year(r, 80);
     expect(y80.rmdReinvested).toBe(0);
-    // What you can spend after all taxes is close to the need. (The tax gross-up
-    // uses the tax rate where the withdrawal starts, so a withdrawal that crosses
-    // into a higher bracket comes up slightly short — an existing simplification.)
-    expect(y80.totalIncome).toBeGreaterThan(200000 * 0.98);
-    expect(y80.totalIncome).toBeLessThanOrEqual(200000);
+    // what you can spend after all taxes equals the need
+    expect(y80.totalIncome).toBe(200000);
   });
 
   it("nothing changes when RMDs are off", () => {
