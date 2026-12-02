@@ -1,6 +1,6 @@
 // Year-by-year retirement projection.
 //
-// Before retirement: each account grows, then this year's contributions are added.
+// Before retirement: each account grows for the year, with monthly contributions.
 // After retirement: guaranteed income (Social Security, pension) covers part of the
 // spending need; RMDs are taken; the rest is withdrawn from the accounts in the chosen
 // order, grossed up for taxes; then what's left grows for the year.
@@ -19,13 +19,24 @@ export const WITHDRAWAL_ORDERS = {
 
 const ACCOUNT_LABELS = { k401: "401(k)", ira: "IRA", roth: "Roth IRA" };
 
-/** Balance after `years` of monthly compounding with a monthly contribution. */
-function futureValueMonthly(balance, monthly, annualRate, years) {
-  const monthlyRate = annualRate / 12;
-  const months = years * 12;
-  if (monthlyRate === 0) return balance + monthly * months;
-  const growth = Math.pow(1 + monthlyRate, months);
-  return balance * growth + monthly * ((growth - 1) / monthlyRate);
+/**
+ * One working year: the balance grows by `annualReturn` over the year, and a
+ * contribution goes in at the end of every month and grows for the rest of the year.
+ * The monthly rate is chosen so that 12 months of growth equals the annual return
+ * exactly, so "10% growth" means 10% per year whether you're working or retired.
+ */
+export function growOneWorkingYear(balance, monthly, annualReturn) {
+  const yearFactor = Math.max(0, 1 + annualReturn); // a year can't lose more than 100%
+  const monthlyRate = Math.pow(yearFactor, 1 / 12) - 1;
+  const contributions = monthlyRate === 0 ? monthly * 12 : monthly * ((yearFactor - 1) / monthlyRate);
+  return balance * yearFactor + contributions;
+}
+
+/** Balance after `years` working years at a steady return (used for the "at retirement" cards). */
+function balanceAfterYears(balance, monthly, annualReturn, years) {
+  let result = balance;
+  for (let i = 0; i < years; i++) result = growOneWorkingYear(result, monthly, annualReturn);
+  return result;
 }
 
 /**
@@ -94,11 +105,12 @@ export function projectRetirement(inputs, options = {}) {
     return baseGrowth;
   }
 
-  // "At retirement" summary values (monthly compounding, shown on the Results tab)
-  const k401AtRetire = futureValueMonthly(k401_balance, k401_monthly, baseGrowth, yearsToRetire);
-  const iraAtRetire = futureValueMonthly(ira_balance, ira_monthly, baseGrowth, yearsToRetire);
-  const rothAtRetire = futureValueMonthly(roth_balance, roth_monthly, baseGrowth, yearsToRetire);
-  const hsaAtRetire = hsa_enabled ? futureValueMonthly(hsa_balance, hsa_monthly, baseGrowth, yearsToRetire) : 0;
+  // "At retirement" balances (Results tab cards). Same math as the yearly loop below,
+  // at the average return, so the cards match the chart at the last working year.
+  const k401AtRetire = balanceAfterYears(k401_balance, k401_monthly, baseGrowth, yearsToRetire);
+  const iraAtRetire = balanceAfterYears(ira_balance, ira_monthly, baseGrowth, yearsToRetire);
+  const rothAtRetire = balanceAfterYears(roth_balance, roth_monthly, baseGrowth, yearsToRetire);
+  const hsaAtRetire = hsa_enabled ? balanceAfterYears(hsa_balance, hsa_monthly, baseGrowth, yearsToRetire) : 0;
   const totalAtRetire = k401AtRetire + iraAtRetire + rothAtRetire;
   const firstYearHealthCost = hsa_enabled
     ? ((retireAge >= medicareStartAge ? medicarePremiumMonthly : preMedicarePremiumMonthly) * 12 + outOfPocketAnnual) *
@@ -117,12 +129,12 @@ export function projectRetirement(inputs, options = {}) {
     const retired = age >= retireAge;
     const growth = growthForYear(age, yearIndex);
 
-    // Working years: grow, then add a year of contributions
+    // Working years: a year of growth plus monthly contributions
     if (!retired) {
-      k401 = k401 * (1 + growth) + k401_monthly * 12;
-      ira = ira * (1 + growth) + ira_monthly * 12;
-      roth = roth * (1 + growth) + roth_monthly * 12;
-      if (hsa_enabled) hsa = hsa * (1 + growth) + hsa_monthly * 12;
+      k401 = growOneWorkingYear(k401, k401_monthly, growth);
+      ira = growOneWorkingYear(ira, ira_monthly, growth);
+      roth = growOneWorkingYear(roth, roth_monthly, growth);
+      if (hsa_enabled) hsa = growOneWorkingYear(hsa, hsa_monthly, growth);
     }
 
     const pensionIncome = age >= pension_startAge ? pension_monthly * 12 : 0;
@@ -239,13 +251,14 @@ export function projectRetirement(inputs, options = {}) {
       taxPaid = applyTaxes ? taxOnWithdrawal(otherTaxableIncome, pretaxTaken, flatTaxRate) : 0;
       portfolioWithdrawal = drawK401 + drawIra + drawRoth;
 
-      // 4. What's left grows for the year
-      k401 = Math.max(0, k401) * (1 + growth);
-      ira = Math.max(0, ira) * (1 + growth);
-      roth = Math.max(0, roth) * (1 + growth);
+      // 4. What's left grows for the year (the HSA too; before retirement it
+      //    already grew above, so it must not grow a second time)
+      const yearFactor = Math.max(0, 1 + growth);
+      k401 = Math.max(0, k401) * yearFactor;
+      ira = Math.max(0, ira) * yearFactor;
+      roth = Math.max(0, roth) * yearFactor;
+      if (hsa_enabled) hsa = Math.max(0, hsa) * yearFactor;
     }
-
-    if (hsa_enabled) hsa = Math.max(0, hsa) * (1 + growth);
 
     const netFromPortfolio = drawK401 + drawIra - taxPaid + drawRoth;
     const totalIncome = retired ? Math.max(0, guaranteedIncome + netFromPortfolio) : incomeNeed;
