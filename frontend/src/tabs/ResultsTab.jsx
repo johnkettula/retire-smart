@@ -18,6 +18,9 @@ export function ResultsTab({ settings: s, result: r, sensitivity, onPrintReport,
     { label: "401(k)", age: r.k401_depletedAt, color: accountColors.k401 },
     { label: "IRA", age: r.ira_depletedAt, color: accountColors.ira },
     { label: "Roth IRA", age: r.roth_depletedAt, color: accountColors.roth },
+    ...(r.brokerage_startedAt
+      ? [{ label: "Brokerage", age: r.brokerage_depletedAt, color: accountColors.brokerage, note: `started at age ${r.brokerage_startedAt}` }]
+      : []),
     ...(s.hsa_enabled ? [{ label: "HSA", age: r.hsa_depletedAt, color: accountColors.hsa }] : []),
   ];
 
@@ -80,6 +83,17 @@ export function ResultsTab({ settings: s, result: r, sensitivity, onPrintReport,
             small
           />
         </CardRow>
+        {s.applyRMD && r.totalRmdReinvested > 0 && (
+          <CardRow style={{ marginTop: 8 }}>
+            <StatCard
+              label="Extra RMD Reinvested"
+              value={formatShort(r.totalRmdReinvested)}
+              sub={`after tax, into brokerage from age ${r.brokerage_startedAt}`}
+              color={accountColors.brokerage}
+              small
+            />
+          </CardRow>
+        )}
       </div>
 
       {/* HSA */}
@@ -108,10 +122,15 @@ export function ResultsTab({ settings: s, result: r, sensitivity, onPrintReport,
         <GroupHeading>Withdrawal Strategy</GroupHeading>
         <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 12, padding: "14px 16px" }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: accountColors.roth, marginBottom: 10 }}>{strategy?.short}</div>
+          <Note style={{ marginBottom: 8 }}>
+            RMD money you don't need to spend goes into a taxable brokerage account, which is used first in later years.
+          </Note>
           {depletion.map((d) => (
             <div key={d.label} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 12 }}>
               <span style={{ color: d.color, fontWeight: 600 }}>{d.label}</span>
-              <span style={{ color: colors.muted, fontFamily: "monospace" }}>{d.age ? `depleted at age ${d.age}` : "not depleted"}</span>
+              <span style={{ color: colors.muted, fontFamily: "monospace" }}>
+                {d.age ? `depleted at age ${d.age}` : d.note ? `${d.note}, not depleted` : "not depleted"}
+              </span>
             </div>
           ))}
         </div>

@@ -2,8 +2,9 @@
 //
 // Before retirement: each account grows for the year, with monthly contributions.
 // After retirement: guaranteed income (Social Security, pension) covers part of the
-// spending need; RMDs are taken; the rest is withdrawn from the accounts in the chosen
-// order, grossed up for taxes; then what's left grows for the year.
+// spending need; RMDs are taken (any after-tax RMD money beyond the need goes into a
+// taxable brokerage account); the brokerage is spent first; the rest is withdrawn
+// from the accounts in the chosen order, grossed up for taxes; then what's left grows.
 
 import { DEFAULT_SETTINGS } from "./defaults.js";
 import { rmdDivisor } from "./rmd.js";
@@ -18,6 +19,12 @@ export const WITHDRAWAL_ORDERS = {
 };
 
 const ACCOUNT_LABELS = { k401: "401(k)", ira: "IRA", roth: "Roth IRA" };
+
+/**
+ * Share of each year's gain in the taxable brokerage account lost to taxes
+ * (dividends and capital gains), when taxes are turned on.
+ */
+export const BROKERAGE_TAX_DRAG = 0.15;
 
 /**
  * One working year: the balance grows by `annualReturn` over the year, and a
@@ -121,6 +128,7 @@ export function projectRetirement(inputs, options = {}) {
   let k401 = k401_balance;
   let ira = ira_balance;
   let roth = roth_balance;
+  let brokerage = 0; // filled only by RMD money you didn't need
   let hsa = hsa_balance;
   const data = [];
 
@@ -166,11 +174,13 @@ export function projectRetirement(inputs, options = {}) {
     let drawK401 = 0;
     let drawIra = 0;
     let drawRoth = 0;
+    let drawBrokerage = 0;
+    let rmdReinvested = 0;
     let taxPaid = 0;
     let withdrawalSource = null;
 
     if (retired) {
-      const portfolioBefore = k401 + ira + roth;
+      const portfolioBefore = k401 + ira + roth + brokerage;
       const amountNeeded = Math.max(0, incomeNeed - guaranteedIncome) + healthGap;
       const otherTaxableIncome = pensionIncome + ssTaxable;
 
@@ -185,11 +195,27 @@ export function projectRetirement(inputs, options = {}) {
         ira -= fromIra;
       }
 
-      // 2. Withdraw whatever is still needed (RMD dollars count toward the need)
+      // 2. The RMD is spending money after its tax. If that's more than this year's
+      //    need, the leftover goes into the taxable brokerage account.
       const rmdTaken = drawK401 + drawIra;
-      const stillNeeded = Math.max(0, amountNeeded - rmdTaken);
+      const rmdTax = applyTaxes && rmdTaken > 0 ? taxOnWithdrawal(otherTaxableIncome, rmdTaken, flatTaxRate) : 0;
+      const rmdAfterTax = rmdTaken - rmdTax;
+      if (rmdAfterTax > amountNeeded) {
+        rmdReinvested = rmdAfterTax - amountNeeded;
+        brokerage += rmdReinvested;
+      }
+      let stillNeeded = Math.max(0, amountNeeded - rmdAfterTax);
 
-      if (stillNeeded > 0 && portfolioBefore > 0) {
+      // 3. Spend the brokerage first (already-taxed money, so no tax to withdraw it)
+      if (stillNeeded > 0 && brokerage > 0) {
+        drawBrokerage = Math.min(brokerage, stillNeeded);
+        brokerage -= drawBrokerage;
+        stillNeeded -= drawBrokerage;
+        withdrawalSource = "Brokerage";
+      }
+
+      // 4. Withdraw whatever is still needed from the retirement accounts
+      if (stillNeeded > 0 && k401 + ira + roth > 0) {
         if (withdrawalOrder === "proportional") {
           const total = k401 + ira + roth;
           if (total > 0) {
@@ -206,7 +232,7 @@ export function projectRetirement(inputs, options = {}) {
             k401 -= fromK401;
             ira -= fromIra;
             roth -= fromRoth;
-            withdrawalSource = "Proportional";
+            withdrawalSource = drawBrokerage > 0 ? "Brokerage + Proportional" : "Proportional";
           }
         } else {
           const order = WITHDRAWAL_ORDERS[withdrawalOrder] || WITHDRAWAL_ORDERS.smart;
@@ -240,27 +266,33 @@ export function projectRetirement(inputs, options = {}) {
               if (take > 0) used.push(account);
             }
           }
-          withdrawalSource = used.map((a) => ACCOUNT_LABELS[a]).join(" + ") || "None";
+          const labels = used.map((a) => ACCOUNT_LABELS[a]);
+          if (drawBrokerage > 0) labels.unshift("Brokerage");
+          withdrawalSource = labels.join(" + ") || "None";
         }
-      } else if (rmdTaken > 0) {
+      } else if (rmdTaken > 0 && !withdrawalSource) {
         withdrawalSource = "RMD";
       }
 
-      // 3. Tax on everything taken from pre-tax accounts this year
+      // 5. Tax on everything taken from pre-tax accounts this year
       const pretaxTaken = drawK401 + drawIra;
       taxPaid = applyTaxes ? taxOnWithdrawal(otherTaxableIncome, pretaxTaken, flatTaxRate) : 0;
-      portfolioWithdrawal = drawK401 + drawIra + drawRoth;
+      portfolioWithdrawal = drawK401 + drawIra + drawRoth + drawBrokerage;
 
-      // 4. What's left grows for the year (the HSA too; before retirement it
+      // 6. What's left grows for the year (the HSA too; before retirement it
       //    already grew above, so it must not grow a second time)
       const yearFactor = Math.max(0, 1 + growth);
       k401 = Math.max(0, k401) * yearFactor;
       ira = Math.max(0, ira) * yearFactor;
       roth = Math.max(0, roth) * yearFactor;
       if (hsa_enabled) hsa = Math.max(0, hsa) * yearFactor;
+      // Brokerage gains are taxed each year (the drag); losses aren't
+      const brokerageGrowth = growth > 0 && applyTaxes ? growth * (1 - BROKERAGE_TAX_DRAG) : growth;
+      brokerage = Math.max(0, brokerage) * Math.max(0, 1 + brokerageGrowth);
     }
 
-    const netFromPortfolio = drawK401 + drawIra - taxPaid + drawRoth;
+    // Money actually spent this year (reinvested RMD money isn't spending)
+    const netFromPortfolio = drawK401 + drawIra - taxPaid + drawRoth + drawBrokerage - rmdReinvested;
     const totalIncome = retired ? Math.max(0, guaranteedIncome + netFromPortfolio) : incomeNeed;
 
     data.push({
@@ -270,7 +302,8 @@ export function projectRetirement(inputs, options = {}) {
       ira: Math.round(Math.max(0, ira)),
       roth: Math.round(Math.max(0, roth)),
       hsa: Math.round(Math.max(0, hsa)),
-      totalPortfolio: Math.round(Math.max(0, k401) + Math.max(0, ira) + Math.max(0, roth)),
+      brokerage: Math.round(Math.max(0, brokerage)),
+      totalPortfolio: Math.round(Math.max(0, k401) + Math.max(0, ira) + Math.max(0, roth) + Math.max(0, brokerage)),
       pensionIncome: Math.round(pensionIncome),
       ssIncome: Math.round(ssIncome),
       guaranteedIncome: Math.round(guaranteedIncome),
@@ -278,6 +311,8 @@ export function projectRetirement(inputs, options = {}) {
       drawK401: Math.round(drawK401),
       drawIra: Math.round(drawIra),
       drawRoth: Math.round(drawRoth),
+      drawBrokerage: Math.round(drawBrokerage),
+      rmdReinvested: Math.round(rmdReinvested),
       rmdAmount: Math.round(rmdAmount),
       taxPaid: Math.round(taxPaid),
       withdrawalSource,
@@ -299,6 +334,11 @@ export function projectRetirement(inputs, options = {}) {
     ira_depletedAt: firstDepletedAge((y) => y.ira <= 0, iraAtRetire > 0),
     roth_depletedAt: firstDepletedAge((y) => y.roth <= 0, rothAtRetire > 0),
     hsa_depletedAt: hsa_enabled ? firstDepletedAge((y) => y.hsa <= 0, hsaAtRetire > 0) : null,
+    brokerage_startedAt: data.find((y) => y.rmdReinvested > 0)?.age ?? null,
+    brokerage_depletedAt: (() => {
+      const start = data.findIndex((y) => y.rmdReinvested > 0);
+      return start === -1 ? null : data.slice(start).find((y) => y.brokerage <= 0)?.age ?? null;
+    })(),
     k401_at_retire: k401AtRetire,
     ira_at_retire: iraAtRetire,
     roth_at_retire: rothAtRetire,
@@ -313,6 +353,7 @@ export function projectRetirement(inputs, options = {}) {
     totalLifetimeTax: data.reduce((sum, y) => sum + y.taxPaid, 0),
     totalLifetimeHealthCost: data.reduce((sum, y) => sum + y.healthCost, 0),
     totalHsaUsed: data.reduce((sum, y) => sum + y.hsaDraw, 0),
+    totalRmdReinvested: data.reduce((sum, y) => sum + y.rmdReinvested, 0),
     firstYearHealthCost,
     hsa_enabled,
   };
