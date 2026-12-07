@@ -248,14 +248,14 @@ export function InputsTab({ settings: s, update, updateMany, onResetDefaults, on
               label="Tax Calculation"
               {...bind("taxMode")}
               options={[
-                { value: "bracket", label: "2026 Brackets" },
+                { value: "bracket", label: "2027 Brackets" },
                 { value: "flat", label: "Flat Rate" },
               ]}
             />
             {s.taxMode === "flat" && <Field label="Flat Tax Rate" {...bind("flatTaxRatePct")} min={0} max={50} step={1} suffix="%" />}
             {s.taxMode === "bracket" && (
               <Note style={{ marginTop: -6 }}>
-                Uses simplified 2026 single-filer ordinary income brackets (10%–37%) with the standard deduction applied to
+                Uses simplified 2027 single-filer ordinary income brackets (10%–37%) with the standard deduction applied to
                 pension, taxable Social Security, and 401(k)/IRA withdrawals.
               </Note>
             )}

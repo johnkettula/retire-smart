@@ -58,7 +58,11 @@ describe("extra RMD money", () => {
   it("counts toward the total portfolio", () => {
     const r = projectRetirement(bigRmd);
     const y90 = year(r, 90);
-    expect(y90.totalPortfolio).toBe(y90.k401 + y90.ira + y90.roth + y90.brokerage);
+    // The total and each account are rounded to dollars separately, so the
+    // rounded parts can differ from the rounded total by up to $2.
+    const sumOfParts = y90.k401 + y90.ira + y90.roth + y90.brokerage;
+    expect(Math.abs(y90.totalPortfolio - sumOfParts)).toBeLessThanOrEqual(2);
+    expect(y90.brokerage).toBeGreaterThan(0);
     expect(r.brokerage_startedAt).toBe(80);
     expect(r.totalRmdReinvested).toBeGreaterThan(0);
   });

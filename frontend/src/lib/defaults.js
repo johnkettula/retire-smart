@@ -52,7 +52,7 @@ export const DEFAULT_SETTINGS = {
   // Withdrawals, taxes, RMDs
   withdrawalOrder: "smart",
   applyTaxes: true,
-  taxMode: "bracket", // "bracket" = 2026 brackets, "flat" = flat rate
+  taxMode: "bracket", // "bracket" = 2027 brackets, "flat" = flat rate
   flatTaxRatePct: 22,
   applyRMD: true,
 
