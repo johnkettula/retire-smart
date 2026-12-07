@@ -27,8 +27,8 @@ export function buildReportHtml(settings, result) {
   const s = settings;
   const hsa = s.hsa_enabled;
   const date = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-  const taxNote = s.applyTaxes ? (s.taxMode === "flat" ? `Flat ${s.flatTaxRatePct}% rate` : "2026 tax brackets") : "N/A";
-  const taxSetting = s.applyTaxes ? (s.taxMode === "flat" ? `Yes (flat ${s.flatTaxRatePct}%)` : "Yes (2026 brackets)") : "No";
+  const taxNote = s.applyTaxes ? (s.taxMode === "flat" ? `Flat ${s.flatTaxRatePct}% rate` : "2027 tax brackets") : "N/A";
+  const taxSetting = s.applyTaxes ? (s.taxMode === "flat" ? `Yes (flat ${s.flatTaxRatePct}%)` : "Yes (2027 brackets)") : "No";
   const incomeGoal = s.retirementIncomeMode === "pct" ? `${s.retirementIncomePct}% of salary` : `${plain(s.retirementIncomeAmt)}/yr`;
 
   const status = result.portfolioSurvives
@@ -118,7 +118,7 @@ ${hsaSection}
         row("Medical Inflation", `${s.medicalInflation}%`)
       : "")
   }</table></div></div>
-<div class='disclaimer'><strong>Disclaimer:</strong> This report is for illustrative purposes only and does not constitute financial, tax, or legal advice. Projections are based on simplified assumptions and may differ significantly from actual outcomes. Tax calculations use approximate 2026 single-filer ordinary income brackets with no state tax or itemized deductions. Consult a qualified financial advisor for personalized retirement planning guidance.</div>
+<div class='disclaimer'><strong>Disclaimer:</strong> This report is for illustrative purposes only and does not constitute financial, tax, or legal advice. Projections are based on simplified assumptions and may differ significantly from actual outcomes. Tax calculations use approximate 2027 single-filer ordinary income brackets with no state tax or itemized deductions. Consult a qualified financial advisor for personalized retirement planning guidance.</div>
 </body></html>`;
 }
 

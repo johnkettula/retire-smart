@@ -7,7 +7,7 @@ A mobile-first retirement planning calculator (React + Vite), served on the home
 - Retirement income goal as % of salary or fixed dollar amount, inflation-adjusted
 - Multi-account modeling: 401(k), Traditional IRA, Roth IRA, Pension, Social Security, and an invested HSA
 - Configurable withdrawal order (Smart, 401k→IRA→Roth, Roth-first, Proportional)
-- Simplified 2026 ordinary-income tax brackets (or a flat rate) applied to taxable withdrawals
+- Simplified 2027 ordinary-income tax brackets (or a flat rate) applied to taxable withdrawals
 - Required Minimum Distributions (RMDs) from age 73, using the IRS Uniform Lifetime Table
 - HSA-funded healthcare costs in retirement, with pre-Medicare and Medicare-era premiums and medical inflation
 - Investment mix presets (100/0 … 20/80 stocks/bonds) that set growth and volatility, with a separate mix for retirement
@@ -62,4 +62,4 @@ npm run build      # writes the finished app into ../site
 Server settings live in `src/main/resources/application.properties` (port, folder, caching). Rebuilt files in `site/` show up on refresh; no server restart needed.
 
 ## Disclaimer
-This tool provides simplified, illustrative projections only. Tax calculations use approximate 2026 single-filer brackets with no state tax, itemized deductions, or filing-status nuance. It is not financial, tax, or legal advice — consult a qualified professional for your actual retirement planning.
+This tool provides simplified, illustrative projections only. Tax calculations use approximate 2027 single-filer brackets with no state tax, itemized deductions, or filing-status nuance. It is not financial, tax, or legal advice — consult a qualified professional for your actual retirement planning.
