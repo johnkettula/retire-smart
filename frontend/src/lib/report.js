@@ -27,8 +27,8 @@ export function buildReportHtml(settings, result) {
   const s = settings;
   const hsa = s.hsa_enabled;
   const date = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-  const taxNote = s.applyTaxes ? (s.taxMode === "flat" ? `Flat ${s.flatTaxRatePct}% rate` : "2026 tax brackets") : "N/A";
-  const taxSetting = s.applyTaxes ? (s.taxMode === "flat" ? `Yes (flat ${s.flatTaxRatePct}%)` : "Yes (2026 brackets)") : "No";
+  const taxNote = s.applyTaxes ? (s.taxMode === "flat" ? `Flat ${s.flatTaxRatePct}% rate` : "2027 tax brackets") : "N/A";
+  const taxSetting = s.applyTaxes ? (s.taxMode === "flat" ? `Yes (flat ${s.flatTaxRatePct}%)` : "Yes (2027 brackets)") : "No";
   const incomeGoal = s.retirementIncomeMode === "pct" ? `${s.retirementIncomePct}% of salary` : `${plain(s.retirementIncomeAmt)}/yr`;
 
   const status = result.portfolioSurvives
@@ -94,7 +94,12 @@ ${hsaSection}
     row("Current Salary", plain(s.currentSalary)) +
     row("Retirement Income", incomeGoal) +
     row("Inflation Rate", `${s.inflation}%`) +
-    row("Investment Growth", `${s.investmentGrowth}%`) +
+    row("Mix While Working", s.workingMix === "custom" ? "Custom" : `${s.workingMix}/${100 - s.workingMix} stocks/bonds`) +
+    row("Investment Growth", `${s.investmentGrowth}% (volatility ${s.returnVolatilityPct}%)`) +
+    (s.retiredMix === "same"
+      ? row("Mix in Retirement", "Same as working")
+      : row("Mix in Retirement", s.retiredMix === "custom" ? "Custom" : `${s.retiredMix}/${100 - s.retiredMix} stocks/bonds`) +
+        row("Retirement Growth", `${s.retiredGrowth}% (volatility ${s.retiredVolatilityPct}%)`)) +
     row("Withdrawal Order", s.withdrawalOrder) +
     row("Apply Taxes", taxSetting) +
     row("Apply RMDs", s.applyRMD ? "Yes (from age 73)" : "No")
@@ -113,7 +118,7 @@ ${hsaSection}
         row("Medical Inflation", `${s.medicalInflation}%`)
       : "")
   }</table></div></div>
-<div class='disclaimer'><strong>Disclaimer:</strong> This report is for illustrative purposes only and does not constitute financial, tax, or legal advice. Projections are based on simplified assumptions and may differ significantly from actual outcomes. Tax calculations use approximate 2026 single-filer ordinary income brackets with no state tax or itemized deductions. Consult a qualified financial advisor for personalized retirement planning guidance.</div>
+<div class='disclaimer'><strong>Disclaimer:</strong> This report is for illustrative purposes only and does not constitute financial, tax, or legal advice. Projections are based on simplified assumptions and may differ significantly from actual outcomes. Tax calculations use approximate 2027 single-filer ordinary income brackets with no state tax or itemized deductions. Consult a qualified financial advisor for personalized retirement planning guidance.</div>
 </body></html>`;
 }
 

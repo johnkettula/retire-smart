@@ -22,8 +22,16 @@ export function runSensitivity(inputs) {
     const up = factor.isMultiplicative ? value * (1 + factor.delta) : value + factor.delta;
     const down = factor.isMultiplicative ? value * (1 - factor.delta) : Math.max(0, value - factor.delta);
 
-    const upResult = projectRetirement({ ...inputs, [factor.key]: up });
-    const downResult = projectRetirement({ ...inputs, [factor.key]: down });
+    const changed = (newValue) => {
+      const next = { ...inputs, [factor.key]: newValue };
+      // "Investment Growth" means growth in every phase, including a separate retirement rate
+      if (factor.key === "investmentGrowth" && inputs.retiredGrowth != null) {
+        next.retiredGrowth = Math.max(0, inputs.retiredGrowth + (newValue - value));
+      }
+      return next;
+    };
+    const upResult = projectRetirement(changed(up));
+    const downResult = projectRetirement(changed(down));
     const upEnding = endingBalance(upResult);
     const downEnding = endingBalance(downResult);
 

@@ -63,6 +63,7 @@ export function projectRetirement(inputs, options = {}) {
     retirementIncomeAmt,
     inflation,
     investmentGrowth,
+    retiredGrowth = null, // null = same as investmentGrowth
     k401_balance,
     k401_monthly,
     ira_balance,
@@ -103,13 +104,15 @@ export function projectRetirement(inputs, options = {}) {
   const inflatedTarget = baseNeed * Math.pow(1 + inflation / 100, yearsToRetire);
   const annualContrib = (k401_monthly + ira_monthly + roth_monthly) * 12;
   const baseGrowth = investmentGrowth / 100;
+  const retiredBaseGrowth = (retiredGrowth ?? investmentGrowth) / 100;
 
   function growthForYear(age, yearIndex) {
     if (growthOverride && growthOverride[yearIndex] !== undefined) return growthOverride[yearIndex];
+    const normal = age >= retireAge ? retiredBaseGrowth : baseGrowth;
     if (marketShock && age >= marketShock.startAge && age < marketShock.startAge + marketShock.durationYears) {
-      return baseGrowth - marketShock.dropPct / 100;
+      return normal - marketShock.dropPct / 100;
     }
-    return baseGrowth;
+    return normal;
   }
 
   // "At retirement" balances (Results tab cards). Same math as the yearly loop below,

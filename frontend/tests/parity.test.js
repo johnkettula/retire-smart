@@ -7,18 +7,20 @@
 //  - bracket taxes: withdrawals are now grossed up exactly (the old app used the
 //    tax rate where the withdrawal started, so bracket-crossing draws fell short)
 // So exact parity is expected for someone already retired, with RMDs off and a
-// flat tax rate. That still checks every withdrawal order, HSA spending and Monte Carlo.
+// flat tax rate and one growth rate. That still checks every withdrawal order and HSA
+// spending. (Monte Carlo no longer matches: it now compounds at the growth rate.)
 
 import { describe, it, expect } from "vitest";
-import { legacyProject, legacyMonteCarlo } from "./legacy-engine.js";
+import { legacyProject } from "./legacy-engine.js";
 import { projectRetirement } from "../src/lib/projection.js";
-import { runMonteCarlo } from "../src/lib/monteCarlo.js";
 import { DEFAULT_SETTINGS, toProjectionInputs } from "../src/lib/defaults.js";
 
 const retired = {
   ...toProjectionInputs(DEFAULT_SETTINGS),
   applyRMD: false,
   flatTaxRate: 22,
+  investmentGrowth: 10,
+  retiredGrowth: null,
   currentAge: 66,
   retirementAge: 65,
   k401_balance: 900000,
@@ -63,8 +65,4 @@ describe("retirement years match the old app exactly (RMDs off, flat tax)", () =
     });
   }
 
-  it("Monte Carlo (retired, with extra downturns)", () => {
-    const market = { badMarketChancePct: 10, badMarketSeverityPct: 25, returnVolatilityPct: 16 };
-    expect(runMonteCarlo(scenarios.hsaOn, market, 150)).toEqual(legacyMonteCarlo(scenarios.hsaOn, market, 150));
-  });
 });

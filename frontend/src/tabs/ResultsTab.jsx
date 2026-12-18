@@ -71,7 +71,7 @@ export function ResultsTab({ settings: s, result: r, sensitivity, onPrintReport,
           <StatCard
             label="Total Tax Paid"
             value={s.applyTaxes ? formatShort(r.totalLifetimeTax) : "Off"}
-            sub={s.applyTaxes ? (s.taxMode === "flat" ? `Flat ${s.flatTaxRatePct}% rate` : "2026 brackets") : "Taxes disabled"}
+            sub={s.applyTaxes ? (s.taxMode === "flat" ? `Flat ${s.flatTaxRatePct}% rate` : "2027 brackets") : "Taxes disabled"}
             color={accountColors.tax}
             small
           />
