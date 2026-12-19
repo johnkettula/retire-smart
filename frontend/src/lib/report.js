@@ -102,7 +102,7 @@ ${hsaSection}
         row("Retirement Growth", `${s.retiredGrowth}% (volatility ${s.retiredVolatilityPct}%)`)) +
     row("Withdrawal Order", s.withdrawalOrder) +
     row("Apply Taxes", taxSetting) +
-    row("Apply RMDs", s.applyRMD ? "Yes (from age 73)" : "No")
+    row("Apply RMDs", s.applyRMD ? `Yes (from age ${result.rmdStartAge})` : "No")
   }</table></div><div><table class='inputs-table'>${
     row("401(k) Balance", plain(s.k401_balance)) +
     row("401(k) Monthly", `${plain(s.k401_monthly)}/mo`) +

@@ -8,7 +8,7 @@ A mobile-first retirement planning calculator (React + Vite), served on the home
 - Multi-account modeling: 401(k), Traditional IRA, Roth IRA, Pension, Social Security, and an invested HSA
 - Configurable withdrawal order (Smart, 401k→IRA→Roth, Roth-first, Proportional)
 - Simplified 2027 ordinary-income tax brackets (or a flat rate) applied to taxable withdrawals
-- Required Minimum Distributions (RMDs) from age 73, using the IRS Uniform Lifetime Table
+- Required Minimum Distributions (RMDs) from age 73 (born 1951–1959) or 75 (born 1960 or later), using the IRS Uniform Lifetime Table
 - HSA-funded healthcare costs in retirement, with pre-Medicare and Medicare-era premiums and medical inflation
 - Investment mix presets (100/0 … 20/80 stocks/bonds) that set growth and volatility, with a separate mix for retirement
 - Monte Carlo simulation: yearly returns drawn from a bell curve that compounds at your growth rate, optional extra downturns

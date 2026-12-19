@@ -4,6 +4,7 @@ import { ChoiceButtons, SwitchRow } from "../components/Controls.jsx";
 import { Section } from "../components/Cards.jsx";
 import { Note } from "../components/Text.jsx";
 import { MIX_PRESETS, mixAssumptions, mixLabel } from "../lib/investmentMix.js";
+import { rmdStartAgeForCurrentAge } from "../lib/rmd.js";
 
 export const WITHDRAWAL_STRATEGIES = [
   {
@@ -263,7 +264,7 @@ export function InputsTab({ settings: s, update, updateMany, onResetDefaults, on
         )}
         <SwitchRow
           title="Apply RMDs"
-          description="Forces minimum withdrawals from 401(k)/IRA starting at age 73"
+          description={`Forces minimum withdrawals from 401(k)/IRA starting at age ${rmdStartAgeForCurrentAge(s.currentAge)} (73 if born 1951–1959, 75 if born 1960 or later)`}
           on={s.applyRMD}
           onToggle={(v) => update("applyRMD", v)}
           style={{ marginTop: 16 }}

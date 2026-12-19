@@ -77,7 +77,7 @@ export function ResultsTab({ settings: s, result: r, sensitivity, onPrintReport,
           />
           <StatCard
             label="First RMD Age"
-            value={s.applyRMD ? "73" : "Off"}
+            value={s.applyRMD ? String(r.rmdStartAge) : "Off"}
             sub={s.applyRMD ? "IRS Uniform Lifetime Table" : "RMDs disabled"}
             color={accountColors.rmd}
             small
