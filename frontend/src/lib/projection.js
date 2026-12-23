@@ -7,7 +7,7 @@
 // from the accounts in the chosen order, grossed up for taxes; then what's left grows.
 
 import { DEFAULT_SETTINGS } from "./defaults.js";
-import { rmdDivisor } from "./rmd.js";
+import { rmdDivisor, rmdStartAgeForCurrentAge } from "./rmd.js";
 import { taxOnWithdrawal, grossUpForTax } from "./taxes.js";
 
 /** Account draw order for each withdrawal strategy ("proportional" draws from all at once). */
@@ -51,6 +51,7 @@ function balanceAfterYears(balance, monthly, annualReturn, years) {
  * @param {object} inputs  settings (see toProjectionInputs)
  * @param {object} options growthOverride: array of yearly returns (used by Monte Carlo);
  *                         marketShock: { startAge, durationYears, dropPct }
+ *                         today: date used to work out birth year (defaults to now)
  */
 export function projectRetirement(inputs, options = {}) {
   const {
@@ -98,6 +99,8 @@ export function projectRetirement(inputs, options = {}) {
   const endAge = Number.isFinite(lifeExpectancy)
     ? Math.max(lifeExpectancy, startAge)
     : Math.max(startAge, DEFAULT_SETTINGS.lifeExpectancy);
+  // RMDs start at 73 or 75 depending on birth year (see rmd.js)
+  const rmdStartAge = rmdStartAgeForCurrentAge(startAge, options.today);
 
   const yearsToRetire = Math.max(0, retireAge - startAge);
   const baseNeed = retirementIncomeMode === "pct" ? currentSalary * (retirementIncomePct / 100) : retirementIncomeAmt;
@@ -169,7 +172,7 @@ export function projectRetirement(inputs, options = {}) {
     // Required minimum distribution from 401(k) + IRA
     let rmdAmount = 0;
     if (applyRMD && retired) {
-      const divisor = rmdDivisor(age);
+      const divisor = rmdDivisor(age, rmdStartAge);
       if (divisor) rmdAmount = (k401 + ira) / divisor;
     }
 
@@ -334,6 +337,7 @@ export function projectRetirement(inputs, options = {}) {
     startedWithMoney ? data.find((y) => y.isRetired && isEmpty(y))?.age ?? null : null;
 
   return {
+    rmdStartAge,
     data,
     k401_depletedAt: firstDepletedAge((y) => y.k401 <= 0, k401AtRetire > 0),
     ira_depletedAt: firstDepletedAge((y) => y.ira <= 0, iraAtRetire > 0),

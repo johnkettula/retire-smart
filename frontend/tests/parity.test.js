@@ -45,9 +45,9 @@ const scenarios = {
 };
 
 // The new engine reports extra brokerage fields the old one didn't have
-// (all zero / null with RMDs off); drop them before comparing.
+// (all zero / null with RMDs off), plus rmdStartAge; drop them before comparing.
 function withoutBrokerage(result) {
-  const { brokerage_startedAt, brokerage_depletedAt, totalRmdReinvested, ...rest } = result;
+  const { brokerage_startedAt, brokerage_depletedAt, totalRmdReinvested, rmdStartAge, ...rest } = result;
   // withdrawalSource is skipped: the old app named accounts it took sub-cent
   // "crumbs" from (e.g. "401(k) + IRA" when the IRA gave $0.0000001).
   const strip = ({ brokerage, drawBrokerage, rmdReinvested, withdrawalSource, ...year }) => year;
