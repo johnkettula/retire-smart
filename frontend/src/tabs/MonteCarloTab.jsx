@@ -16,12 +16,18 @@ export function MonteCarloTab({ settings: s, update, mcResult, mcChart, running,
   return (
     <div>
       <div style={{ fontSize: 12, color: colors.muted, marginBottom: 16, lineHeight: 1.6 }}>
-        Runs {s.mcTrials} simulations. In each one, every year’s return is drawn from a bell curve (average = your investment
-        growth, spread = the volatility on the Inputs tab), showing a range of possible outcomes instead of a single projection.
+        Runs {s.mcTrials} simulations. In each one, every year’s return is drawn from a bell curve based on your investment mix
+        (growth and volatility on the Inputs tab), showing a range of possible outcomes instead of a single projection.
       </div>
 
       <CardRow style={{ marginBottom: 16, flexWrap: "nowrap" }}>
-        <StatCard label="Volatility" value={`±${s.returnVolatilityPct}%`} sub="std. deviation / yr" color={colors.warn} small />
+        <StatCard
+          label="Volatility"
+          value={s.retiredMix === "same" ? `±${s.returnVolatilityPct}%` : `±${s.returnVolatilityPct}→${s.retiredVolatilityPct}%`}
+          sub={s.retiredMix === "same" ? "std. deviation / yr" : "working → retired"}
+          color={colors.warn}
+          small
+        />
         <StatCard label="Extra Downturn" value={`${s.badMarketChancePct}%`} sub="chance / yr" color={accountColors.rmd} small />
         <StatCard label="Downturn Size" value={`-${s.badMarketSeverityPct}pt`} sub="if it hits" color={accountColors.rmd} small />
       </CardRow>
@@ -65,7 +71,7 @@ export function MonteCarloTab({ settings: s, update, mcResult, mcChart, running,
             Portfolio value range across all trials (10th–90th percentile)
           </div>
           <ResponsiveContainer width="100%" height={280}>
-            <AreaChart data={mcChart} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
+            <AreaChart data={mcChart} margin={{ top: 18, right: 5, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="mcBand" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={colors.accent2} stopOpacity={0.25} />

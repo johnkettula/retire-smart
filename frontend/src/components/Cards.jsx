@@ -26,7 +26,7 @@ export function StatCard({ label, value, sub, color = colors.accent, small }) {
         borderRadius: 12,
         padding: "14px 16px",
         flex: 1,
-        minWidth: 130,
+        minWidth: small ? 90 : 130, // small cards fit three across on a phone
       }}
     >
       <div style={{ fontSize: 10, color: colors.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>

@@ -7,10 +7,12 @@ A mobile-first retirement planning calculator (React + Vite), served on the home
 - Retirement income goal as % of salary or fixed dollar amount, inflation-adjusted
 - Multi-account modeling: 401(k), Traditional IRA, Roth IRA, Pension, Social Security, and an invested HSA
 - Configurable withdrawal order (Smart, 401k→IRA→Roth, Roth-first, Proportional)
-- Simplified 2026 ordinary-income tax brackets (or a flat rate) applied to taxable withdrawals
-- Required Minimum Distributions (RMDs) from age 73, using the IRS Uniform Lifetime Table
+- Simplified 2027 ordinary-income tax brackets (or a flat rate) applied to taxable withdrawals
+- Required Minimum Distributions (RMDs) from age 73 (born 1951–1959) or 75 (born 1960 or later), using the IRS Uniform Lifetime Table
 - HSA-funded healthcare costs in retirement, with pre-Medicare and Medicare-era premiums and medical inflation
-- Monte Carlo simulation: yearly returns drawn from a bell curve (configurable volatility), optional extra downturns
+- Investment mix presets (100/0 … 20/80 stocks/bonds) that set growth and volatility, with a separate mix for retirement
+- Monte Carlo simulation: yearly returns drawn from a bell curve that compounds at your growth rate, optional extra downturns
+- "What Matters Most": which assumptions move your ending balance the most
 - Charts: portfolio growth, depletion, per-account balances, income sources, HSA vs. healthcare costs
 - PDF report, settings export/import (JSON), and automatic saving in the browser
 
@@ -23,10 +25,11 @@ frontend/                 React source (edit this)
       monteCarlo.js       random returns + percentile bands
       taxes.js, rmd.js    tax brackets and RMD table
       defaults.js         every setting and its starting value
+      investmentMix.js    stock/bond mix -> growth and volatility
       settingsStorage.js  saving/loading in the browser
       report.js           printable PDF report
       chartData.js        reshapes results for the charts
-      sensitivity.js      which inputs move the result most (not shown in the UI yet)
+      sensitivity.js      which inputs move the result most ("What Matters Most" on Results)
     components/           small reusable UI pieces (Field, StatCard, Section, ...)
     tabs/                 one file per tab: Inputs, Results, Chart, Monte Carlo
     hooks/                useSettings (state + auto-save), useDebouncedValue
@@ -59,4 +62,4 @@ npm run build      # writes the finished app into ../site
 Server settings live in `src/main/resources/application.properties` (port, folder, caching). Rebuilt files in `site/` show up on refresh; no server restart needed.
 
 ## Disclaimer
-This tool provides simplified, illustrative projections only. Tax calculations use approximate 2026 single-filer brackets with no state tax, itemized deductions, or filing-status nuance. It is not financial, tax, or legal advice — consult a qualified professional for your actual retirement planning.
+This tool provides simplified, illustrative projections only. Tax calculations use approximate 2027 single-filer brackets with no state tax, itemized deductions, or filing-status nuance. It is not financial, tax, or legal advice — consult a qualified professional for your actual retirement planning.

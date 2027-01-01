@@ -1,66 +1,68 @@
-// Checks that the rebuilt calculation engine gives exactly the same numbers
-// as the old compressed build (copied into legacy-engine.js).
+// Compares the calculation engine with the old app (copied into legacy-engine.js).
+//
+// Some fixes changed the math on purpose:
+//  - working years: monthly contributions, and the HSA no longer grows twice a year
+//  - RMD years: the RMD's tax is now covered, and RMD money beyond the need goes
+//    into a taxable brokerage account instead of disappearing
+//  - bracket taxes: withdrawals are now grossed up exactly (the old app used the
+//    tax rate where the withdrawal started, so bracket-crossing draws fell short)
+// So exact parity is expected for someone already retired, with RMDs off and a
+// flat tax rate and one growth rate. That still checks every withdrawal order and HSA
+// spending. (Monte Carlo no longer matches: it now compounds at the growth rate.)
 
 import { describe, it, expect } from "vitest";
-import { legacyProject, legacyMonteCarlo, legacySensitivity } from "./legacy-engine.js";
+import { legacyProject } from "./legacy-engine.js";
 import { projectRetirement } from "../src/lib/projection.js";
-import { runMonteCarlo } from "../src/lib/monteCarlo.js";
-import { runSensitivity } from "../src/lib/sensitivity.js";
 import { DEFAULT_SETTINGS, toProjectionInputs } from "../src/lib/defaults.js";
 
-const base = toProjectionInputs(DEFAULT_SETTINGS);
-
-// A spread of scenarios that exercise every branch of the engine
-const scenarios = {
-  defaults: base,
-  hsaOn: { ...base, hsa_enabled: true },
-  hsaLateMedicare: { ...base, hsa_enabled: true, retirementAge: 60, medicareStartAge: 65 },
-  flatTax: { ...base, flatTaxRate: 22 },
-  noTaxes: { ...base, applyTaxes: false },
-  noRmd: { ...base, applyRMD: false },
-  rothFirst: { ...base, withdrawalOrder: "roth-first" },
-  proportional: { ...base, withdrawalOrder: "proportional" },
-  proportionalFlat: { ...base, withdrawalOrder: "proportional", flatTaxRate: 15, hsa_enabled: true },
-  fixedAmount: { ...base, retirementIncomeMode: "amt", retirementIncomeAmt: 120000 },
-  runsOut: { ...base, investmentGrowth: 4, retirementIncomePct: 120, k401_monthly: 200 },
-  pension: { ...base, pension_monthly: 2500, pension_startAge: 62, ss_startAge: 70 },
-  alreadyRetired: { ...base, currentAge: 70, retirementAge: 65, k401_balance: 800000, ira_balance: 300000, roth_balance: 200000 },
-  zeroGrowth: { ...base, investmentGrowth: 0 },
-  older: { ...base, currentAge: 58, retirementAge: 62, lifeExpectancy: 100, hsa_enabled: true },
-  bigEarner: { ...base, currentSalary: 450000, k401_balance: 1500000, k401_monthly: 2000 },
-  emptyAccounts: { ...base, k401_balance: 0, k401_monthly: 0, ira_balance: 0, ira_monthly: 0, roth_balance: 0, roth_monthly: 0 },
+const retired = {
+  ...toProjectionInputs(DEFAULT_SETTINGS),
+  applyRMD: false,
+  flatTaxRate: 22,
+  investmentGrowth: 10,
+  retiredGrowth: null,
+  currentAge: 66,
+  retirementAge: 65,
+  k401_balance: 900000,
+  ira_balance: 350000,
+  roth_balance: 250000,
+  hsa_balance: 60000,
 };
 
-describe("projection matches the old app", () => {
+const scenarios = {
+  retired,
+  hsaOn: { ...retired, hsa_enabled: true },
+  preMedicare: { ...retired, currentAge: 62, retirementAge: 60, hsa_enabled: true },
+  lowFlatTax: { ...retired, flatTaxRate: 10 },
+  noTaxes: { ...retired, applyTaxes: false },
+  rothFirst: { ...retired, withdrawalOrder: "roth-first" },
+  proportional: { ...retired, withdrawalOrder: "proportional" },
+  proportionalFlatHsa: { ...retired, withdrawalOrder: "proportional", flatTaxRate: 15, hsa_enabled: true },
+  fixedAmount: { ...retired, retirementIncomeMode: "amt", retirementIncomeAmt: 150000 },
+  runsOut: { ...retired, investmentGrowth: 3, retirementIncomeMode: "amt", retirementIncomeAmt: 220000 },
+  pension: { ...retired, pension_monthly: 2500, pension_startAge: 62, ss_startAge: 70 },
+  zeroGrowth: { ...retired, investmentGrowth: 0 },
+};
+
+// The new engine reports extra brokerage fields the old one didn't have
+// (all zero / null with RMDs off), plus rmdStartAge; drop them before comparing.
+function withoutBrokerage(result) {
+  const { brokerage_startedAt, brokerage_depletedAt, totalRmdReinvested, rmdStartAge, ...rest } = result;
+  // withdrawalSource is skipped: the old app named accounts it took sub-cent
+  // "crumbs" from (e.g. "401(k) + IRA" when the IRA gave $0.0000001).
+  const strip = ({ brokerage, drawBrokerage, rmdReinvested, withdrawalSource, ...year }) => year;
+  return {
+    ...rest,
+    data: result.data.map(strip),
+    exhaustionYear: result.exhaustionYear && strip(result.exhaustionYear),
+  };
+}
+
+describe("retirement years match the old app exactly (RMDs off, flat tax)", () => {
   for (const [name, inputs] of Object.entries(scenarios)) {
     it(name, () => {
-      expect(projectRetirement(inputs)).toEqual(legacyProject(inputs));
+      expect(withoutBrokerage(projectRetirement(inputs))).toEqual(withoutBrokerage(legacyProject(inputs)));
     });
   }
 
-  it("market shock option", () => {
-    const options = { marketShock: { startAge: 66, durationYears: 3, dropPct: 25 } };
-    expect(projectRetirement(base, options)).toEqual(legacyProject(base, options));
-  });
-});
-
-describe("Monte Carlo matches the old app", () => {
-  it("defaults, 200 trials", () => {
-    const market = { badMarketChancePct: 0, badMarketSeverityPct: 30, returnVolatilityPct: 16 };
-    expect(runMonteCarlo(base, market, 200)).toEqual(legacyMonteCarlo(base, market, 200));
-  });
-
-  it("with extra downturns and HSA", () => {
-    const inputs = scenarios.hsaOn;
-    const market = { badMarketChancePct: 15, badMarketSeverityPct: 30, returnVolatilityPct: 12 };
-    expect(runMonteCarlo(inputs, market, 150)).toEqual(legacyMonteCarlo(inputs, market, 150));
-  });
-});
-
-describe("sensitivity matches the old app", () => {
-  for (const name of ["defaults", "fixedAmount", "runsOut"]) {
-    it(name, () => {
-      expect(runSensitivity(scenarios[name])).toEqual(legacySensitivity(scenarios[name]));
-    });
-  }
 });
