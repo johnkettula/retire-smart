@@ -1,16 +1,18 @@
-// Simplified 2026 single-filer federal income tax (no state tax, no itemizing).
+// Simplified 2027 single-filer federal income tax (no state tax, no itemizing).
+// Brackets and standard deduction from IRS Rev. Proc. 2026-35 (IR-2026-133, Nov 2026).
+// The extra senior deduction (age 65+) is not modeled.
 
 export const TAX_BRACKETS = [
-  { upTo: 11600, rate: 0.1 },
-  { upTo: 47150, rate: 0.12 },
-  { upTo: 100525, rate: 0.22 },
-  { upTo: 191950, rate: 0.24 },
-  { upTo: 243725, rate: 0.32 },
-  { upTo: 609350, rate: 0.35 },
+  { upTo: 12800, rate: 0.1 },
+  { upTo: 52025, rate: 0.12 },
+  { upTo: 109125, rate: 0.22 },
+  { upTo: 208325, rate: 0.24 },
+  { upTo: 264550, rate: 0.32 },
+  { upTo: 661375, rate: 0.35 },
   { upTo: Infinity, rate: 0.37 },
 ];
 
-export const STANDARD_DEDUCTION = 14600;
+export const STANDARD_DEDUCTION = 16600;
 
 /** Tax owed on a taxable income (after the deduction has been taken). */
 export function taxOnTaxableIncome(taxableIncome) {
@@ -40,19 +42,29 @@ export function taxOnWithdrawal(otherIncome, withdrawal, flatRatePct) {
   return taxOnTaxableIncome(after) - taxOnTaxableIncome(before);
 }
 
-/** Tax rate on the next dollar earned, given the income already counted. */
-export function marginalRate(income, flatRatePct) {
-  if (flatRatePct != null) return flatRatePct / 100;
-  const taxable = Math.max(0, income - STANDARD_DEDUCTION);
-  for (const bracket of TAX_BRACKETS) {
-    if (taxable <= bracket.upTo) return bracket.rate;
-  }
-  return TAX_BRACKETS[TAX_BRACKETS.length - 1].rate;
-}
+/**
+ * How much to withdraw so that, after its tax, you're left with `netNeeded`.
+ *
+ * `pretaxShare` is the part of the withdrawal that's taxable (1 for a 401(k)/IRA
+ * draw; less than 1 when drawing proportionally from pre-tax and Roth accounts).
+ * `otherIncome` is the taxable income already counted this year.
+ *
+ * With a flat rate the answer is exact algebra. With brackets the tax jumps at
+ * each bracket edge, so we search for the amount (bisection): the after-tax
+ * amount always rises as the withdrawal rises, so the search always converges.
+ */
+export function grossUpForTax(otherIncome, netNeeded, flatRatePct, pretaxShare = 1) {
+  if (netNeeded <= 0) return 0;
+  if (flatRatePct != null) return netNeeded / (1 - (flatRatePct / 100) * pretaxShare);
 
-/** Average tax rate on a withdrawal (capped at 45%). */
-export function averageRateOnWithdrawal(otherIncome, withdrawal, flatRatePct) {
-  if (flatRatePct != null) return flatRatePct / 100;
-  if (withdrawal <= 0) return 0;
-  return Math.min(0.45, taxOnWithdrawal(otherIncome, withdrawal, null) / withdrawal);
+  const afterTax = (gross) => gross - taxOnWithdrawal(otherIncome, gross * pretaxShare, null);
+  const topRate = TAX_BRACKETS[TAX_BRACKETS.length - 1].rate;
+  let low = netNeeded; // no tax at all
+  let high = netNeeded / (1 - topRate * pretaxShare) + 1; // everything at the top rate
+  for (let i = 0; i < 60; i++) {
+    const mid = (low + high) / 2;
+    if (afterTax(mid) < netNeeded) low = mid;
+    else high = mid;
+  }
+  return high;
 }

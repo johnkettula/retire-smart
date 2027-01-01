@@ -18,6 +18,8 @@ const bigRmd = {
   retirementIncomeAmt: 40000,
   ss_monthly: 2000,
   ss_startAge: 67,
+  investmentGrowth: 10,
+  retiredGrowth: null,
 };
 const year = (r, age) => r.data.find((y) => y.age === age);
 
@@ -56,7 +58,11 @@ describe("extra RMD money", () => {
   it("counts toward the total portfolio", () => {
     const r = projectRetirement(bigRmd);
     const y90 = year(r, 90);
-    expect(y90.totalPortfolio).toBe(y90.k401 + y90.ira + y90.roth + y90.brokerage);
+    // The total and each account are rounded to dollars separately, so the
+    // rounded parts can differ from the rounded total by up to $2.
+    const sumOfParts = y90.k401 + y90.ira + y90.roth + y90.brokerage;
+    expect(Math.abs(y90.totalPortfolio - sumOfParts)).toBeLessThanOrEqual(2);
+    expect(y90.brokerage).toBeGreaterThan(0);
     expect(r.brokerage_startedAt).toBe(80);
     expect(r.totalRmdReinvested).toBeGreaterThan(0);
   });
@@ -65,11 +71,8 @@ describe("extra RMD money", () => {
     const r = projectRetirement({ ...bigRmd, retirementIncomeAmt: 200000 });
     const y80 = year(r, 80);
     expect(y80.rmdReinvested).toBe(0);
-    // What you can spend after all taxes is close to the need. (The tax gross-up
-    // uses the tax rate where the withdrawal starts, so a withdrawal that crosses
-    // into a higher bracket comes up slightly short — an existing simplification.)
-    expect(y80.totalIncome).toBeGreaterThan(200000 * 0.98);
-    expect(y80.totalIncome).toBeLessThanOrEqual(200000);
+    // what you can spend after all taxes equals the need
+    expect(y80.totalIncome).toBe(200000);
   });
 
   it("nothing changes when RMDs are off", () => {

@@ -7,8 +7,8 @@
 // from the accounts in the chosen order, grossed up for taxes; then what's left grows.
 
 import { DEFAULT_SETTINGS } from "./defaults.js";
-import { rmdDivisor } from "./rmd.js";
-import { taxOnWithdrawal, marginalRate, averageRateOnWithdrawal } from "./taxes.js";
+import { rmdDivisor, rmdStartAgeForCurrentAge } from "./rmd.js";
+import { taxOnWithdrawal, grossUpForTax } from "./taxes.js";
 
 /** Account draw order for each withdrawal strategy ("proportional" draws from all at once). */
 export const WITHDRAWAL_ORDERS = {
@@ -51,6 +51,7 @@ function balanceAfterYears(balance, monthly, annualReturn, years) {
  * @param {object} inputs  settings (see toProjectionInputs)
  * @param {object} options growthOverride: array of yearly returns (used by Monte Carlo);
  *                         marketShock: { startAge, durationYears, dropPct }
+ *                         today: date used to work out birth year (defaults to now)
  */
 export function projectRetirement(inputs, options = {}) {
   const {
@@ -63,6 +64,7 @@ export function projectRetirement(inputs, options = {}) {
     retirementIncomeAmt,
     inflation,
     investmentGrowth,
+    retiredGrowth = null, // null = same as investmentGrowth
     k401_balance,
     k401_monthly,
     ira_balance,
@@ -97,19 +99,23 @@ export function projectRetirement(inputs, options = {}) {
   const endAge = Number.isFinite(lifeExpectancy)
     ? Math.max(lifeExpectancy, startAge)
     : Math.max(startAge, DEFAULT_SETTINGS.lifeExpectancy);
+  // RMDs start at 73 or 75 depending on birth year (see rmd.js)
+  const rmdStartAge = rmdStartAgeForCurrentAge(startAge, options.today);
 
   const yearsToRetire = Math.max(0, retireAge - startAge);
   const baseNeed = retirementIncomeMode === "pct" ? currentSalary * (retirementIncomePct / 100) : retirementIncomeAmt;
   const inflatedTarget = baseNeed * Math.pow(1 + inflation / 100, yearsToRetire);
   const annualContrib = (k401_monthly + ira_monthly + roth_monthly) * 12;
   const baseGrowth = investmentGrowth / 100;
+  const retiredBaseGrowth = (retiredGrowth ?? investmentGrowth) / 100;
 
   function growthForYear(age, yearIndex) {
     if (growthOverride && growthOverride[yearIndex] !== undefined) return growthOverride[yearIndex];
+    const normal = age >= retireAge ? retiredBaseGrowth : baseGrowth;
     if (marketShock && age >= marketShock.startAge && age < marketShock.startAge + marketShock.durationYears) {
-      return baseGrowth - marketShock.dropPct / 100;
+      return normal - marketShock.dropPct / 100;
     }
-    return baseGrowth;
+    return normal;
   }
 
   // "At retirement" balances (Results tab cards). Same math as the yearly loop below,
@@ -166,7 +172,7 @@ export function projectRetirement(inputs, options = {}) {
     // Required minimum distribution from 401(k) + IRA
     let rmdAmount = 0;
     if (applyRMD && retired) {
-      const divisor = rmdDivisor(age);
+      const divisor = rmdDivisor(age, rmdStartAge);
       if (divisor) rmdAmount = (k401 + ira) / divisor;
     }
 
@@ -220,8 +226,10 @@ export function projectRetirement(inputs, options = {}) {
           const total = k401 + ira + roth;
           if (total > 0) {
             const pretaxShare = (k401 + ira) / total;
-            const taxRate = applyTaxes ? averageRateOnWithdrawal(otherTaxableIncome, stillNeeded * pretaxShare, flatTaxRate) : 0;
-            const grossNeeded = applyTaxes ? stillNeeded / (1 - taxRate * pretaxShare) : stillNeeded;
+            // Withdraw enough that, after tax on the pre-tax part, the need is covered
+            const grossNeeded = applyTaxes
+              ? grossUpForTax(otherTaxableIncome + drawK401 + drawIra, stillNeeded, flatTaxRate, pretaxShare)
+              : stillNeeded;
             const fraction = Math.min(grossNeeded, total) / total;
             const fromK401 = k401 * fraction;
             const fromIra = ira * fraction;
@@ -239,7 +247,7 @@ export function projectRetirement(inputs, options = {}) {
           let remaining = stillNeeded;
           const used = [];
           for (const account of order) {
-            if (remaining <= 0) break;
+            if (remaining < 0.01) break; // less than a cent left: covered (avoids rounding crumbs)
             const balance = { k401, ira, roth }[account];
             if (balance <= 0) continue;
             if (account === "roth") {
@@ -251,10 +259,10 @@ export function projectRetirement(inputs, options = {}) {
               if (take > 0) used.push("roth");
             } else {
               // Pre-tax: withdraw extra so the after-tax amount covers the need
-              const rate = applyTaxes ? marginalRate(otherTaxableIncome + drawK401 + drawIra, flatTaxRate) : 0;
-              const grossNeeded = applyTaxes ? remaining / (1 - rate) : remaining;
+              const incomeSoFar = otherTaxableIncome + drawK401 + drawIra;
+              const grossNeeded = applyTaxes ? grossUpForTax(incomeSoFar, remaining, flatTaxRate) : remaining;
               const take = Math.min(balance, grossNeeded);
-              const afterTax = applyTaxes ? take * (1 - rate) : take;
+              const afterTax = applyTaxes ? take - taxOnWithdrawal(incomeSoFar, take, flatTaxRate) : take;
               if (account === "k401") {
                 drawK401 += take;
                 k401 -= take;
@@ -329,6 +337,7 @@ export function projectRetirement(inputs, options = {}) {
     startedWithMoney ? data.find((y) => y.isRetired && isEmpty(y))?.age ?? null : null;
 
   return {
+    rmdStartAge,
     data,
     k401_depletedAt: firstDepletedAge((y) => y.k401 <= 0, k401AtRetire > 0),
     ira_depletedAt: firstDepletedAge((y) => y.ira <= 0, iraAtRetire > 0),

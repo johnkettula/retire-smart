@@ -34,11 +34,13 @@ function percentile(sorted, p) {
 
 /**
  * @param {object} inputs  projection inputs
- * @param {object} market  { badMarketChancePct, badMarketSeverityPct, returnVolatilityPct }
+ * @param {object} market  { badMarketChancePct, badMarketSeverityPct, returnVolatilityPct,
+ *                           retiredVolatilityPct (null = same as working) }
  * @param {number} trials  number of simulations
  */
 export function runMonteCarlo(inputs, market, trials = 1000) {
-  const { badMarketChancePct = 0, badMarketSeverityPct = 30, returnVolatilityPct = 16 } = market;
+  const { badMarketChancePct = 0, badMarketSeverityPct = 30, returnVolatilityPct = 16, retiredVolatilityPct = null } = market;
+  const retireAge = Number.isFinite(inputs.retirementAge) ? inputs.retirementAge : DEFAULT_SETTINGS.retirementAge;
   const startAge = Number.isFinite(inputs.currentAge) ? inputs.currentAge : DEFAULT_SETTINGS.currentAge;
   const endAge = Number.isFinite(inputs.lifeExpectancy)
     ? Math.max(inputs.lifeExpectancy, startAge)
@@ -54,9 +56,14 @@ export function runMonteCarlo(inputs, market, trials = 1000) {
     // Draw a random return for every year of this trial
     const yearlyReturns = [];
     for (let year = 0; year < years; year++) {
+      const retired = startAge + year >= retireAge;
+      const growth = (retired ? inputs.retiredGrowth ?? inputs.investmentGrowth : inputs.investmentGrowth) / 100;
+      const volatility = (retired ? retiredVolatilityPct ?? returnVolatilityPct : returnVolatilityPct) / 100;
       const badMarket = random() < badMarketChancePct / 100;
-      const volatility = returnVolatilityPct / 100;
-      let yearReturn = inputs.investmentGrowth / 100 + randomNormal(random) * volatility;
+      // Ups and downs drag compounding below the average year, so the average year is
+      // set half a variance higher: a typical trial then compounds at `growth`.
+      const averageYear = growth + (volatility * volatility) / 2;
+      let yearReturn = averageYear + randomNormal(random) * volatility;
       if (badMarket) yearReturn -= badMarketSeverityPct / 100;
       yearlyReturns.push(yearReturn);
     }
