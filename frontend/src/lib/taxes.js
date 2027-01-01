@@ -1,16 +1,18 @@
-// Simplified 2026 single-filer federal income tax (no state tax, no itemizing).
+// Simplified 2027 single-filer federal income tax (no state tax, no itemizing).
+// Brackets and standard deduction from IRS Rev. Proc. 2026-35 (IR-2026-133, Nov 2026).
+// The extra senior deduction (age 65+) is not modeled.
 
 export const TAX_BRACKETS = [
-  { upTo: 11600, rate: 0.1 },
-  { upTo: 47150, rate: 0.12 },
-  { upTo: 100525, rate: 0.22 },
-  { upTo: 191950, rate: 0.24 },
-  { upTo: 243725, rate: 0.32 },
-  { upTo: 609350, rate: 0.35 },
+  { upTo: 12800, rate: 0.1 },
+  { upTo: 52025, rate: 0.12 },
+  { upTo: 109125, rate: 0.22 },
+  { upTo: 208325, rate: 0.24 },
+  { upTo: 264550, rate: 0.32 },
+  { upTo: 661375, rate: 0.35 },
   { upTo: Infinity, rate: 0.37 },
 ];
 
-export const STANDARD_DEDUCTION = 14600;
+export const STANDARD_DEDUCTION = 16600;
 
 /** Tax owed on a taxable income (after the deduction has been taken). */
 export function taxOnTaxableIncome(taxableIncome) {

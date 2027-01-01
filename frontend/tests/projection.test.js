@@ -5,6 +5,7 @@ import { growOneWorkingYear, projectRetirement } from "../src/lib/projection.js"
 import { runMonteCarlo } from "../src/lib/monteCarlo.js";
 import { runSensitivity } from "../src/lib/sensitivity.js";
 import { DEFAULT_SETTINGS, toProjectionInputs } from "../src/lib/defaults.js";
+import { rmdStartAge, rmdStartAgeForCurrentAge, rmdDivisor } from "../src/lib/rmd.js";
 
 const base = toProjectionInputs(DEFAULT_SETTINGS);
 const ageRow = (result, age) => result.data.find((y) => y.age === age);
@@ -42,8 +43,8 @@ describe("projection", () => {
   it("HSA grows once per year before retirement", () => {
     const inputs = { ...base, hsa_enabled: true, hsa_balance: 10000, hsa_monthly: 0, currentAge: 35, retirementAge: 65 };
     const r = projectRetirement(inputs);
-    // after 10 working years (ages 35-44) at 10%: 10,000 x 1.1^10
-    expect(ageRow(r, 44).hsa).toBe(Math.round(10000 * Math.pow(1.1, 10)));
+    // after 10 working years (ages 35-44): 10,000 x (1 + growth)^10
+    expect(ageRow(r, 44).hsa).toBe(Math.round(10000 * Math.pow(1 + inputs.investmentGrowth / 100, 10)));
     expect(Math.round(r.hsa_at_retire)).toBe(ageRow(r, 64).hsa);
   });
 
@@ -91,5 +92,49 @@ describe("sensitivity", () => {
     const growth = runSensitivity(base).results.find((r) => r.label === "Investment Growth");
     expect(growth.upChange).toBeGreaterThan(0);
     expect(growth.downChange).toBeLessThan(0);
+  });
+});
+
+describe("RMD start age (SECURE 2.0)", () => {
+  const dec2026 = new Date(2026, 11, 19);
+  // Big IRA, modest spending, so money is still there when RMDs begin
+  const rich = {
+    ...toProjectionInputs(DEFAULT_SETTINGS),
+    ira_balance: 2000000,
+    retirementIncomeMode: "amt",
+    retirementIncomeAmt: 40000,
+    lifeExpectancy: 85,
+    applyRMD: true,
+  };
+
+  it("depends on birth year", () => {
+    expect(rmdStartAge(1950)).toBe(72);
+    expect(rmdStartAge(1951)).toBe(73);
+    expect(rmdStartAge(1959)).toBe(73);
+    expect(rmdStartAge(1960)).toBe(75);
+    expect(rmdStartAge(1974)).toBe(75);
+    expect(rmdStartAgeForCurrentAge(52, dec2026)).toBe(75); // born 1974
+    expect(rmdStartAgeForCurrentAge(70, dec2026)).toBe(73); // born 1956
+  });
+
+  it("divisor is null before the start age", () => {
+    expect(rmdDivisor(74, 75)).toBe(null);
+    expect(rmdDivisor(75, 75)).toBe(24.6);
+    expect(rmdDivisor(73, 73)).toBe(26.5);
+  });
+
+  it("first RMD in the projection is at 75 for someone born after 1959", () => {
+    const inputs = { ...rich, currentAge: 52, retirementAge: 62 };
+    const r = projectRetirement(inputs, { today: dec2026 });
+    expect(r.rmdStartAge).toBe(75);
+    const first = r.data.find((y) => y.rmdAmount > 0);
+    expect(first.age).toBe(75);
+  });
+
+  it("first RMD in the projection is at 73 for someone born 1951-1959", () => {
+    const inputs = { ...rich, currentAge: 68, retirementAge: 65 };
+    const r = projectRetirement(inputs, { today: dec2026 });
+    expect(r.rmdStartAge).toBe(73);
+    expect(r.data.find((y) => y.rmdAmount > 0).age).toBe(73);
   });
 });
