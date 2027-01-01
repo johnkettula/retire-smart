@@ -24,6 +24,7 @@ export const accountColors = {
   hsa: "#2DD4BF",
   tax: "#FBBF24",
   rmd: "#F87171",
+  brokerage: "#FACC15",
 };
 
 export const monoFont = "'JetBrains Mono', monospace";
